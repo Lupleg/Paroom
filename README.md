@@ -17,7 +17,7 @@ This repository is in active development. Phase 1 is the desktop foundation: a T
 - Screen, window, region, camera, and microphone capture.
 - Encoding, pause and resume, the floating toolbar, playback, trimming, and export.
 - A bundled FFmpeg runtime.
-- Signed Windows and macOS installers. The build scripts call the Tauri bundler, and packaging is a later phase.
+- Signed installers. GitHub Actions builds an unsigned Windows NSIS installer and unsigned macOS DMGs on native runners. Signing and notarization come later.
 
 Do not treat the Start recording button as a working recorder. It opens the capture status page. The button on that page stays disabled until the native engine is linked.
 

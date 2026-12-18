@@ -1,0 +1,168 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: paroom-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Confirm this runner is Windows x64
+        shell: pwsh
+        run: |
+          if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -notin @('AMD64', 'x64')) {
+            Write-Error "The Windows installer is built on a Windows x64 runner. OS=$env:OS ARCH=$env:PROCESSOR_ARCHITECTURE"
+            exit 1
+          }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Match the release tag to the application version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          tag="${GITHUB_REF_NAME#v}"
+          if [[ "$tag" != "$version" ]]; then
+            echo "Tag v${tag} does not match tauri.conf.json version ${version}."
+            exit 1
+          fi
+
+      - name: Test
+        shell: bash
+        run: |
+          npm test
+          cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build the NSIS installer
+        run: npm run build:windows
+
+      - name: Name the installer
+        id: installer
+        shell: bash
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          files=()
+          while IFS= read -r file; do
+            files+=("$file")
+          done < <(find src-tauri/target -type f -path '*/bundle/nsis/Paroom_*_x64-setup.exe')
+          if [[ ${#files[@]} -ne 1 ]]; then
+            echo "Expected one Windows x64 NSIS installer, found ${#files[@]}."
+            find src-tauri/target -type d -path '*/bundle/*' -print || true
+            exit 1
+          fi
+          mkdir -p dist-installers
+          cp "${files[0]}" "dist-installers/Paroom-Setup-${version}.exe"
+          echo "path=dist-installers/Paroom-Setup-${version}.exe" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paroom-windows-exe
+          path: ${{ steps.installer.outputs.path }}
+          if-no-files-found: error
+
+  macos-arm:
+    name: macOS Apple Silicon
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/macos-build
+        with:
+          expected-arch: arm64
+          installer-suffix: macos-arm64
+
+  macos-intel:
+    name: macOS Intel
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/macos-build
+        with:
+          expected-arch: x86_64
+          installer-suffix: macos-x64
+
+  release:
+    name: Publish release
+    needs: [windows, macos-arm, macos-intel]
+    if: |
+      startsWith(github.ref, 'refs/tags/v') &&
+      !cancelled() &&
+      (needs.windows.result == 'success' || needs.macos-arm.result == 'success' || needs.macos-intel.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the Windows installer
+        if: needs.windows.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: paroom-windows-exe
+          path: release
+
+      - name: Download the Apple Silicon installer
+        if: needs.macos-arm.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: paroom-macos-arm64-dmg
+          path: release
+
+      - name: Download the Intel installer
+        if: needs.macos-intel.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: paroom-macos-x64-dmg
+          path: release
+
+      - name: Publish the installers that were built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          shopt -s nullglob
+          files=(release/*)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "No installers were produced."
+            exit 1
+          fi
+
+          notes="Paroom ${version}"$'\n\n'
+          notes+="Each installer was built on a runner for that operating system."$'\n\n'
+          for file in "${files[@]}"; do
+            notes+="- $(basename "$file")"$'\n'
+          done
+          notes+=$'\n'"A platform that failed is omitted. These builds are unsigned."$'\n'
+
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Paroom ${version}" --notes "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+              --title "Paroom ${version}" \
+              --notes "$notes"
+          fi

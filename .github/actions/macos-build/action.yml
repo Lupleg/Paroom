@@ -1,0 +1,90 @@
+name: Build macOS installer
+description: Test Paroom and build a DMG for the Mac this job is already running on.
+
+inputs:
+  expected-arch:
+    description: uname -m value for this runner, arm64 or x86_64.
+    required: true
+  installer-suffix:
+    description: Release filename suffix, macos-arm64 or macos-x64.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+
+    - uses: dtolnay/rust-toolchain@stable
+
+    - uses: swatinem/rust-cache@v2
+      with:
+        workspaces: src-tauri
+
+    - name: Confirm this runner is the requested Mac
+      shell: bash
+      run: |
+        actual="$(uname -m)"
+        if [[ "$(uname -s)" != "Darwin" || "$actual" != "${{ inputs.expected-arch }}" ]]; then
+          echo "This DMG must be built on macOS ${{ inputs.expected-arch }}. This runner is $(uname -s) ${actual}."
+          exit 1
+        fi
+
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Match the release tag to the application version
+      if: startsWith(github.ref, 'refs/tags/v')
+      shell: bash
+      run: |
+        version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+        tag="${GITHUB_REF_NAME#v}"
+        if [[ "$tag" != "$version" ]]; then
+          echo "Tag v${tag} does not match tauri.conf.json version ${version}."
+          exit 1
+        fi
+
+    - name: Test
+      shell: bash
+      run: |
+        npm test
+        cargo test --manifest-path src-tauri/Cargo.toml
+
+    - name: Build the DMG
+      shell: bash
+      run: npm run build:macos
+
+    - name: Name the installer
+      id: installer
+      shell: bash
+      run: |
+        version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+        case "${{ inputs.expected-arch }}" in
+          arm64) bundle_arch=aarch64 ;;
+          x86_64) bundle_arch=x64 ;;
+          *)
+            echo "Unknown Mac architecture ${{ inputs.expected-arch }}."
+            exit 1
+            ;;
+        esac
+        files=()
+        while IFS= read -r file; do
+          files+=("$file")
+        done < <(find src-tauri/target -type f -path "*/bundle/dmg/Paroom_${version}_${bundle_arch}.dmg")
+        if [[ ${#files[@]} -ne 1 ]]; then
+          echo "Expected one ${bundle_arch} DMG, found ${#files[@]}."
+          find src-tauri/target -type d -path '*/bundle/*' -print || true
+          exit 1
+        fi
+        mkdir -p dist-installers
+        cp "${files[0]}" "dist-installers/Paroom-${version}-${{ inputs.installer-suffix }}.dmg"
+        echo "path=dist-installers/Paroom-${version}-${{ inputs.installer-suffix }}.dmg" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: paroom-${{ inputs.installer-suffix }}-dmg
+        path: ${{ steps.installer.outputs.path }}
+        if-no-files-found: error

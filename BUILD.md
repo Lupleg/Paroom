@@ -61,6 +61,22 @@ Useful scripts:
 
 `build:windows` is a real Tauri build command. On a Mac it fails because the MSVC target and Windows capture toolchain are not available, which is expected.
 
+## Releases
+
+During development, build each installer on a machine running that operating system. Do not cross-compile the native app.
+
+GitHub Actions does the same split in [`.github/workflows/build.yml`](.github/workflows/build.yml):
+
+| Runner | Installer |
+| --- | --- |
+| `windows-latest` | `Paroom-Setup-<version>.exe` |
+| `macos-15` | `Paroom-<version>-macos-arm64.dmg` |
+| `macos-15-intel` | `Paroom-<version>-macos-x64.dmg` |
+
+Pull requests and pushes to `main` run the tests and upload those installers as workflow artifacts. They do not create a GitHub release.
+
+A tag such as `v0.1.0` creates a release only from the jobs that finish. The tag must match `version` in `src-tauri/tauri.conf.json`. A failed platform is left out of the release, and the release notes list the files that were actually published. The installers are unsigned.
+
 ## Where data is stored
 
 - Database: the operating-system application support directory, file `paroom.db`. On macOS that is `~/Library/Application Support/com.paroom.desktop/paroom.db`.
