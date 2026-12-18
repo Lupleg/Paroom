@@ -70,6 +70,8 @@ Useful scripts:
 
 The development commands need a network connection once, to download npm packages and Rust crates. After those are cached, `npm run tauri dev` and the built app do not call a remote API. There is no telemetry and no account check.
 
+The desktop window may call the local Rust commands. Plugin access is limited to choosing a folder and revealing the recordings folder. The app is not permitted to open web URLs.
+
 SQLite is compiled into the application through SQLx's bundled SQLite library. The app does not need a system SQLite install.
 
 ## Icons

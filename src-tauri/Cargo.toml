@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Offline screen recording and video messaging"
 authors = ["Paroom"]
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.94"
 
 [lib]
 name = "paroom_lib"
