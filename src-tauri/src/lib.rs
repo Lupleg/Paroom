@@ -1,0 +1,77 @@
+mod commands;
+mod engine;
+mod errors;
+mod platform;
+mod storage;
+
+use std::path::PathBuf;
+
+use errors::AppError;
+use tauri::Manager;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let db_path = app
+                .path()
+                .app_data_dir()
+                .map_err(|err| -> Box<dyn std::error::Error> { err.to_string().into() })?
+                .join("paroom.db");
+            if let Some(parent) = db_path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            let save_dir = resolve_save_dir(app.handle())?;
+            let pool = tauri::async_runtime::block_on(async {
+                let pool = storage::connect(&db_path).await?;
+                storage::migrate(&pool).await?;
+                storage::seed_settings(&pool, &save_dir).await?;
+                Ok::<_, AppError>(pool)
+            })
+            .map_err(|err| -> Box<dyn std::error::Error> { Box::new(err) })?;
+
+            app.manage(storage::AppState {
+                db: pool,
+                db_path: db_path.to_string_lossy().into_owned(),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_app_info,
+            commands::get_dashboard,
+            commands::list_recordings,
+            commands::get_settings,
+            commands::update_setting,
+            commands::reveal_save_location,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Paroom");
+}
+
+fn resolve_save_dir(app: &tauri::AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let mut candidates = Vec::new();
+    if let Ok(dir) = app.path().video_dir() {
+        candidates.push(dir.join("Paroom"));
+    }
+    if let Ok(home) = app.path().home_dir() {
+        let folder = if cfg!(target_os = "macos") {
+            "Movies"
+        } else {
+            "Videos"
+        };
+        candidates.push(home.join(folder).join("Paroom"));
+    }
+    if let Ok(data) = app.path().app_data_dir() {
+        candidates.push(data.join("recordings"));
+    }
+
+    for candidate in candidates {
+        if std::fs::create_dir_all(&candidate).is_ok() {
+            return Ok(candidate);
+        }
+    }
+
+    Err("could not create a recordings folder".into())
+}
