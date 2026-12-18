@@ -12,7 +12,7 @@ export function formatBytes(bytes: number): string {
     unit += 1;
   }
 
-  const digits = unit === 0 || value >= 10 ? 0 : 1;
+  const digits = unit === 0 || value >= 10 || Number.isInteger(value) ? 0 : 1;
   return `${value.toFixed(digits)} ${UNITS[unit]}`;
 }
 

@@ -70,7 +70,7 @@ Useful scripts:
 
 The development commands need a network connection once, to download npm packages and Rust crates. After those are cached, `npm run tauri dev` and the built app do not call a remote API. There is no telemetry and no account check.
 
-FFmpeg is not bundled yet. Do not assume a system FFmpeg install. Packaging will carry a known FFmpeg build and will document its license before release.
+SQLite is compiled into the application through SQLx's bundled SQLite library. The app does not need a system SQLite install.
 
 ## Icons
 

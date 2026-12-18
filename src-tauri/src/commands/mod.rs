@@ -27,10 +27,7 @@ pub struct AppInfo {
 }
 
 #[tauri::command]
-pub async fn get_app_info(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<AppInfo, AppError> {
+pub async fn get_app_info(app: AppHandle, state: State<'_, AppState>) -> Result<AppInfo, AppError> {
     let settings = storage::load_settings(&state.db).await?;
     let capture = engine::capture_status();
     Ok(AppInfo {

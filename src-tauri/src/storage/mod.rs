@@ -2,12 +2,12 @@ mod db;
 mod recordings;
 mod settings;
 
-pub use db::{connect, migrate, AppState};
+pub use db::{AppState, connect, migrate};
 pub use recordings::{
-    dashboard_stats, list_recordings, parse_direction, parse_sort, DashboardStats, Recording,
+    DashboardStats, Recording, dashboard_stats, list_recordings, parse_direction, parse_sort,
 };
 pub use settings::{
-    load_settings, seed_settings, update_setting, validate_setting, Settings, KEY_SAVE_LOCATION,
+    KEY_SAVE_LOCATION, Settings, load_settings, seed_settings, update_setting, validate_setting,
 };
 
 #[cfg(test)]
@@ -96,14 +96,9 @@ mod tests {
         assert_eq!(stats.recent.len(), 1);
         assert_eq!(stats.recent[0].title, "100% done");
 
-        let found = list_recordings(
-            &pool,
-            "100%",
-            RecordingSort::Title,
-            SortDirection::Asc,
-        )
-        .await
-        .unwrap();
+        let found = list_recordings(&pool, "100%", RecordingSort::Title, SortDirection::Asc)
+            .await
+            .unwrap();
         assert_eq!(found.len(), 1);
 
         let injection = list_recordings(

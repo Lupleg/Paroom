@@ -62,10 +62,9 @@ pub async fn seed_settings(pool: &SqlitePool, save_location: &Path) -> Result<()
 }
 
 pub async fn load_settings(pool: &SqlitePool) -> Result<Settings, AppError> {
-    let rows: Vec<(String, String)> =
-        sqlx::query_as("SELECT key, value FROM settings")
-            .fetch_all(pool)
-            .await?;
+    let rows: Vec<(String, String)> = sqlx::query_as("SELECT key, value FROM settings")
+        .fetch_all(pool)
+        .await?;
     let values: HashMap<String, String> = rows.into_iter().collect();
 
     Ok(Settings {
@@ -100,9 +99,8 @@ pub async fn update_setting(pool: &SqlitePool, key: &str, value: &str) -> Result
 }
 
 pub fn validate_setting(key: &str, value: &str) -> Result<&'static str, AppError> {
-    let canonical = canonical_key(key).ok_or_else(|| {
-        AppError::InvalidInput(format!("unknown setting '{key}'"))
-    })?;
+    let canonical = canonical_key(key)
+        .ok_or_else(|| AppError::InvalidInput(format!("unknown setting '{key}'")))?;
 
     match canonical {
         KEY_RESOLUTION => {
@@ -190,15 +188,16 @@ fn validate_device_id(value: &str) -> Result<(), AppError> {
 }
 
 fn required<'a>(values: &'a HashMap<String, String>, key: &str) -> Result<&'a str, AppError> {
-    values.get(key).map(String::as_str).ok_or_else(|| {
-        AppError::InvalidInput(format!("missing setting '{key}'"))
-    })
+    values
+        .get(key)
+        .map(String::as_str)
+        .ok_or_else(|| AppError::InvalidInput(format!("missing setting '{key}'")))
 }
 
 fn parse_u32(value: &str, label: &str) -> Result<u32, AppError> {
-    value.parse::<u32>().map_err(|_| {
-        AppError::InvalidInput(format!("stored {label} is invalid"))
-    })
+    value
+        .parse::<u32>()
+        .map_err(|_| AppError::InvalidInput(format!("stored {label} is invalid")))
 }
 
 #[cfg(test)]

@@ -3,5 +3,9 @@
   "identifier": "default",
   "description": "Permissions for the main Paroom window",
   "windows": ["main"],
-  "permissions": ["core:default", "opener:default", "dialog:default"]
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "opener:allow-reveal-item-in-dir"
+  ]
 }

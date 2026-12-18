@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLibraryStore } from "@/store/library-store";
 import { useUiStore } from "@/store/ui-store";
+import type { Recording } from "@/types/recording";
 import { formatBytes } from "@/utils/format";
 
 export function HomePage() {
@@ -31,7 +32,7 @@ export function HomePage() {
       />
 
       <form
-        className="max-w-md"
+        className="flex max-w-md gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           setSearch(draft.trim());
@@ -47,6 +48,9 @@ export function HomePage() {
           placeholder="Search recordings"
           onChange={(event) => setDraft(event.target.value)}
         />
+        <Button type="submit" variant="outline">
+          Search
+        </Button>
       </form>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -89,7 +93,7 @@ function Stat({
   truncate?: boolean;
 }) {
   return (
-    <div className="px-4 py-4">
+    <div className="min-w-0 px-4 py-4">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className={truncate ? "mt-1 truncate text-sm" : "mt-1 text-2xl font-medium tabular-nums"} title={value}>
         {value}
@@ -99,8 +103,10 @@ function Stat({
   );
 }
 
+const NO_RECORDINGS: Recording[] = [];
+
 function RecentList() {
-  const recent = useLibraryStore((state) => state.dashboard?.recent ?? []);
+  const recent = useLibraryStore((state) => state.dashboard?.recent ?? NO_RECORDINGS);
   const error = useLibraryStore((state) => state.dashboardError);
 
   if (error) {
