@@ -132,6 +132,73 @@ fn sort_column(sort: RecordingSort) -> &'static str {
     }
 }
 
+pub struct NewRecording {
+    pub id: String,
+    pub title: String,
+    pub file_path: String,
+    pub duration_ms: i64,
+    pub file_size: i64,
+    pub resolution: String,
+    pub frame_rate: i64,
+    pub microphone_name: Option<String>,
+    pub camera_name: String,
+}
+
+pub async fn insert_recording(
+    pool: &SqlitePool,
+    recording: &NewRecording,
+) -> Result<Recording, AppError> {
+    let now = chrono::Utc::now().to_rfc3339();
+    let mut tx = pool.begin().await?;
+    sqlx::query(
+        "INSERT INTO recordings (
+            id, title, file_path, thumbnail_path, duration, file_size,
+            resolution, frame_rate, created_at, updated_at
+         ) VALUES (?1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?8)",
+    )
+    .bind(&recording.id)
+    .bind(&recording.title)
+    .bind(&recording.file_path)
+    .bind(recording.duration_ms.max(0))
+    .bind(recording.file_size.max(0))
+    .bind(&recording.resolution)
+    .bind(recording.frame_rate)
+    .bind(&now)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "INSERT INTO recording_metadata (
+            recording_id, microphone_name, camera_name, recording_mode, video_codec, audio_codec
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )
+    .bind(&recording.id)
+    .bind(&recording.microphone_name)
+    .bind(&recording.camera_name)
+    .bind("screen")
+    .bind("h264")
+    .bind("aac")
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    let saved = sqlx::query_as::<_, Recording>(&format!(
+        "SELECT {RECORDING_COLUMNS} FROM recordings WHERE id = ?1"
+    ))
+    .bind(&recording.id)
+    .fetch_one(pool)
+    .await?;
+    Ok(saved)
+}
+
+pub async fn recording_path(pool: &SqlitePool, id: &str) -> Result<Option<String>, AppError> {
+    let path = sqlx::query_scalar("SELECT file_path FROM recordings WHERE id = ?1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(path)
+}
+
 fn direction_sql(direction: SortDirection) -> &'static str {
     match direction {
         SortDirection::Asc => "ASC",

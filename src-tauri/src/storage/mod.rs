@@ -4,7 +4,8 @@ mod settings;
 
 pub use db::{AppState, connect, migrate};
 pub use recordings::{
-    DashboardStats, Recording, dashboard_stats, list_recordings, parse_direction, parse_sort,
+    DashboardStats, NewRecording, Recording, dashboard_stats, insert_recording, list_recordings,
+    parse_direction, parse_sort, recording_path,
 };
 pub use settings::{
     KEY_SAVE_LOCATION, Settings, load_settings, seed_settings, update_setting, validate_setting,

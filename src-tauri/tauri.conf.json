@@ -20,9 +20,11 @@
         "minHeight": 640,
         "resizable": true,
         "center": true,
-        "backgroundColor": "#F4F1EA"
+        "backgroundColor": "#F4F1EA",
+        "backgroundThrottling": "disabled"
       }
     ],
+    "macOSPrivateApi": true,
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: asset: http://asset.localhost; font-src 'self' data:; connect-src ipc: http://ipc.localhost; media-src 'self' blob: asset: http://asset.localhost"
     }
@@ -38,7 +40,8 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "12.0"
+      "minimumSystemVersion": "12.0",
+      "infoPlist": "Info.plist"
     }
   }
 }
