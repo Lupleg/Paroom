@@ -5,18 +5,23 @@ use std::time::Instant;
 
 use chrono::{DateTime, Local};
 
+use super::CaptureRegion;
+
 pub struct ActiveSession {
     pub id: String,
     pub path: PathBuf,
     pub started: Instant,
     pub started_at: DateTime<Local>,
-    pub child: Child,
+    pub child: Option<Child>,
     pub stderr: Arc<Mutex<String>>,
     pub parked_position: Option<(i32, i32)>,
     pub resolution: String,
     pub frame_rate: i64,
     pub include_audio: bool,
     pub retried_without_audio: bool,
+    pub region: Option<CaptureRegion>,
+    pub camera_only: bool,
+    pub mode: String,
 }
 
 #[derive(Clone)]

@@ -1,8 +1,11 @@
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use base64::Engine;
 use chrono::Local;
 use tauri::utils::config::Color;
 use tauri::webview::WebviewWindowBuilder;
@@ -10,13 +13,15 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::engine::{
-    ActiveSession, BUBBLE_SIZE, Recorder, bubble_origin, capture_program, explain_capture_failure,
-    joined_output, logical_work_area, recorder_available, screen_capture_args,
+    ActiveSession, BUBBLE_SIZE, CapturePlan, CaptureRegion, Recorder, bubble_origin, capture_plan,
+    capture_program, explain_capture_failure, joined_output, logical_work_area, recorder_available,
+    screen_capture_args,
 };
 use crate::errors::AppError;
 use crate::storage::{self, AppState, NewRecording};
 
 const BUBBLE_LABEL: &str = "camera-bubble";
+const AREA_LABEL: &str = "area-select";
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +35,21 @@ pub struct RecordingSession {
 struct RecordingNotice {
     ok: bool,
     message: String,
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordingStatus {
+    pub active: bool,
+    pub mode: String,
+}
+
+#[derive(Clone, serde::Serialize)]
+struct AreaPayload {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
 }
 
 enum WatchAction {
@@ -47,8 +67,15 @@ pub async fn begin_recording(
     app: AppHandle,
     recorder: State<'_, Recorder>,
     db: State<'_, AppState>,
+    mode: String,
+    x: Option<f64>,
+    y: Option<f64>,
+    width: Option<f64>,
+    height: Option<f64>,
 ) -> Result<RecordingSession, AppError> {
-    if !recorder_available() {
+    let plan = capture_plan(&mode, x, y, width, height)
+        .map_err(|message| AppError::InvalidInput(message.to_string()))?;
+    if !plan.is_camera() && !recorder_available() {
         return Err(AppError::Message(
             "Screen recording is not available on this system yet.".into(),
         ));
@@ -63,28 +90,39 @@ pub async fn begin_recording(
     let directory = PathBuf::from(&settings.save_location);
     std::fs::create_dir_all(&directory)?;
     let stamp = Local::now().format("%Y-%m-%d-%H%M%S").to_string();
-    let path = joined_output(&directory, &stamp);
+    let path = joined_output(&directory, &stamp, plan.extension());
     let parked = park_main(&app);
-    if let Err(error) = open_bubble(&app, &settings.webcam_position) {
+    let corner = bubble_corner(&app, &settings.webcam_position, plan.region());
+    if let Err(error) = open_bubble(&app, corner.0, corner.1) {
         restore_main(&app, parked);
         return Err(error);
     }
-    let (child, stderr) = match spawn_capture(&path, true) {
-        Ok(spawned) => spawned,
-        Err(error) => {
-            restore_main(&app, parked);
-            close_bubble(&app);
-            return Err(error);
+
+    let (child, stderr) = if plan.is_camera() {
+        (None, Arc::new(Mutex::new(String::new())))
+    } else {
+        match spawn_capture(&path, true, plan.region()) {
+            Ok((child, stderr)) => (Some(child), stderr),
+            Err(error) => {
+                restore_main(&app, parked);
+                close_bubble(&app);
+                return Err(error);
+            }
         }
     };
 
     let id = new_id();
-    let resolution = primary_resolution(&app).unwrap_or(settings.resolution);
+    let resolution = match plan {
+        CapturePlan::Area(region) => format!("{}x{}", region.width, region.height),
+        CapturePlan::Camera => "720x720".to_string(),
+        CapturePlan::Screen => primary_resolution(&app).unwrap_or(settings.resolution),
+    };
     {
         let mut guard = recorder.lock();
         if guard.is_some() {
-            let mut child = child;
-            stop_child(&mut child);
+            if let Some(mut child) = child {
+                stop_child(&mut child);
+            }
             let _ = std::fs::remove_file(&path);
             restore_main(&app, parked);
             close_bubble(&app);
@@ -104,10 +142,15 @@ pub async fn begin_recording(
             frame_rate: i64::from(settings.frame_rate),
             include_audio: true,
             retried_without_audio: false,
+            region: plan.region(),
+            camera_only: plan.is_camera(),
+            mode: plan.label().to_string(),
         });
     }
 
-    watch_capture(app, recorder.inner.clone(), id.clone());
+    if !plan.is_camera() {
+        watch_capture(app, recorder.inner.clone(), id.clone());
+    }
     Ok(RecordingSession {
         id,
         file_path: path.to_string_lossy().into_owned(),
@@ -136,10 +179,13 @@ pub async fn stop_recording(
     let include_audio = session.include_audio;
     let id = session.id.clone();
     let stderr = session.stderr.clone();
+    let mode = session.mode.clone();
 
     let session = tauri::async_runtime::spawn_blocking(move || {
         let mut session = session;
-        stop_child(&mut session.child);
+        if let Some(child) = session.child.as_mut() {
+            stop_child(child);
+        }
         session
     })
     .await
@@ -182,11 +228,103 @@ pub async fn stop_recording(
             frame_rate,
             microphone_name: include_audio.then(|| "Default microphone".to_string()),
             camera_name: "Camera".to_string(),
+            recording_mode: mode,
         },
     )
     .await?;
     notify(&app, true, format!("Saved {}.", saved.title));
     Ok(saved)
+}
+
+#[tauri::command]
+pub fn recording_status(recorder: State<'_, Recorder>) -> RecordingStatus {
+    let guard = recorder.lock();
+    match guard.as_ref() {
+        Some(session) => RecordingStatus {
+            active: true,
+            mode: session.mode.clone(),
+        },
+        None => RecordingStatus {
+            active: false,
+            mode: String::new(),
+        },
+    }
+}
+
+#[tauri::command]
+pub fn append_recording(recorder: State<'_, Recorder>, data: String) -> Result<(), AppError> {
+    if data.len() > 2_800_000 {
+        return Err(AppError::InvalidInput("recording chunk is too large".into()));
+    }
+    let path = {
+        let guard = recorder.lock();
+        let Some(session) = guard.as_ref() else {
+            return Err(AppError::Message("No recording is in progress.".into()));
+        };
+        if !session.camera_only {
+            return Err(AppError::InvalidInput(
+                "This recording is capturing the screen.".into(),
+            ));
+        }
+        session.path.clone()
+    };
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data.trim())
+        .map_err(|_| AppError::InvalidInput("recording data is not valid".into()))?;
+    let mut file = OpenOptions::new().create(true).append(true).open(path)?;
+    file.write_all(&bytes)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn open_area_selector(app: AppHandle) -> Result<(), AppError> {
+    if let Some(existing) = app.get_webview_window(AREA_LABEL) {
+        let _ = existing.destroy();
+    }
+    let Some((x, y, width, height)) = monitor_frame(&app) else {
+        return Err(AppError::Message("Paroom could not find a display.".into()));
+    };
+    WebviewWindowBuilder::new(&app, AREA_LABEL, WebviewUrl::App("index.html".into()))
+        .title("Choose an area")
+        .inner_size(width, height)
+        .position(x, y)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .resizable(false)
+        .shadow(false)
+        .skip_taskbar(true)
+        .focused(true)
+        .accept_first_mouse(true)
+        .visible_on_all_workspaces(true)
+        .background_color(Color(0, 0, 0, 0))
+        .build()
+        .map_err(|error| AppError::Message(format!("Could not open the area selector. {error}")))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn submit_area(app: AppHandle, x: f64, y: f64, width: f64, height: f64) -> Result<(), AppError> {
+    if ![x, y, width, height].iter().all(|value| value.is_finite()) {
+        return Err(AppError::InvalidInput("The selected area is not valid.".into()));
+    }
+    let _ = app.emit(
+        "area-selected",
+        AreaPayload {
+            x,
+            y,
+            width,
+            height,
+        },
+    );
+    close_area(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn cancel_area(app: AppHandle) {
+    let _ = app.emit("area-cancelled", ());
+    close_area(&app);
 }
 
 #[tauri::command]
@@ -230,16 +368,20 @@ fn watch_capture(app: AppHandle, inner: Arc<Mutex<Option<ActiveSession>>>, id: S
             if session.id != id {
                 return;
             }
-            let exited = matches!(session.child.try_wait(), Ok(Some(_)));
+            let exited = session
+                .child
+                .as_mut()
+                .is_some_and(|child| matches!(child.try_wait(), Ok(Some(_))));
             if !exited {
                 WatchAction::Keep
             } else if session.include_audio && !session.retried_without_audio {
                 let path = session.path.clone();
                 let parked = session.parked_position;
+                let region = session.region;
                 let _ = std::fs::remove_file(&path);
-                match spawn_capture(&path, false) {
+                match spawn_capture(&path, false, region) {
                     Ok((child, stderr)) => {
-                        session.child = child;
+                        session.child = Some(child);
                         session.stderr = stderr;
                         session.include_audio = false;
                         session.retried_without_audio = true;
@@ -290,10 +432,14 @@ fn watch_capture(app: AppHandle, inner: Arc<Mutex<Option<ActiveSession>>>, id: S
     });
 }
 
-fn spawn_capture(path: &std::path::Path, include_audio: bool) -> Result<(Child, Arc<Mutex<String>>), AppError> {
+fn spawn_capture(
+    path: &std::path::Path,
+    include_audio: bool,
+    region: Option<CaptureRegion>,
+) -> Result<(Child, Arc<Mutex<String>>), AppError> {
     let mut command = Command::new(capture_program());
     command
-        .args(screen_capture_args(path, include_audio))
+        .args(screen_capture_args(path, include_audio, region))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
@@ -336,11 +482,28 @@ fn restore_main(app: &AppHandle, parked: Option<(i32, i32)>) {
     let _ = window.set_focus();
 }
 
-fn open_bubble(app: &AppHandle, corner: &str) -> Result<(), AppError> {
+fn bubble_corner(app: &AppHandle, corner: &str, region: Option<CaptureRegion>) -> (f64, f64) {
+    if let Some(region) = region {
+        let margin = 28.0;
+        let x = if corner.ends_with("left") {
+            f64::from(region.x) + margin
+        } else {
+            f64::from(region.x + region.width) - BUBBLE_SIZE - margin
+        };
+        let y = if corner.starts_with("top") {
+            f64::from(region.y) + margin
+        } else {
+            f64::from(region.y + region.height) - BUBBLE_SIZE - margin
+        };
+        return (x.max(f64::from(region.x)), y.max(f64::from(region.y)));
+    }
+    bubble_position(app, corner)
+}
+
+fn open_bubble(app: &AppHandle, x: f64, y: f64) -> Result<(), AppError> {
     if let Some(existing) = app.get_webview_window(BUBBLE_LABEL) {
         let _ = existing.destroy();
     }
-    let (x, y) = bubble_position(app, corner);
     WebviewWindowBuilder::new(app, BUBBLE_LABEL, WebviewUrl::App("index.html".into()))
         .title("Paroom camera")
         .inner_size(BUBBLE_SIZE, BUBBLE_SIZE)
@@ -378,6 +541,30 @@ fn bubble_position(app: &AppHandle, corner: &str) -> (f64, f64) {
         monitor.scale_factor(),
     );
     bubble_origin(x, y, width, height, corner)
+}
+
+fn monitor_frame(app: &AppHandle) -> Option<(f64, f64, f64, f64)> {
+    let window = app.get_webview_window("main").or_else(|| {
+        app.webview_windows()
+            .into_values()
+            .next()
+    })?;
+    let monitor = window.primary_monitor().ok()??;
+    let position = monitor.position();
+    let size = monitor.size();
+    Some(logical_work_area(
+        position.x,
+        position.y,
+        size.width,
+        size.height,
+        monitor.scale_factor(),
+    ))
+}
+
+fn close_area(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(AREA_LABEL) {
+        let _ = window.destroy();
+    }
 }
 
 fn primary_resolution(app: &AppHandle) -> Option<String> {

@@ -2,9 +2,10 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permissions for the main Paroom window",
-  "windows": ["main", "camera-bubble"],
+  "windows": ["main", "camera-bubble", "area-select"],
   "permissions": [
     "core:default",
+    "core:window:allow-set-position",
     "dialog:allow-open",
     "opener:allow-reveal-item-in-dir",
     "opener:allow-open-path"

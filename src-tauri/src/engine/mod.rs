@@ -4,7 +4,8 @@ mod session;
 
 pub use bubble::{BUBBLE_SIZE, bubble_origin, logical_work_area};
 pub use capture::{
-    capture_program, explain_capture_failure, joined_output, recorder_available, screen_capture_args,
+    capture_plan, capture_program, explain_capture_failure, joined_output, recorder_available,
+    screen_capture_args, CapturePlan, CaptureRegion,
 };
 pub use session::{ActiveSession, Recorder};
 

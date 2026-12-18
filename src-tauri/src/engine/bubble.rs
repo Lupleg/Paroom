@@ -1,4 +1,4 @@
-pub const BUBBLE_SIZE: f64 = 340.0;
+pub const BUBBLE_SIZE: f64 = 400.0;
 const BUBBLE_MARGIN: f64 = 40.0;
 
 /// Top-left of the camera window, in logical pixels, inside the monitor work area.

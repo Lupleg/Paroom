@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 
 import type { DashboardStats, Recording, RecordingSort, SortDirection } from "@/types/recording";
@@ -49,12 +50,102 @@ export function openRecording(id: string): Promise<void> {
   return invoke("open_recording", { id });
 }
 
-export function beginRecording(): Promise<{ id: string; filePath: string }> {
-  return invoke("begin_recording");
+export type CaptureMode = "screen" | "area" | "camera";
+
+export type AreaRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export function beginRecording(input: {
+  mode: CaptureMode;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+}): Promise<{ id: string; filePath: string }> {
+  return invoke("begin_recording", input);
 }
 
 export function stopRecording(): Promise<Recording> {
   return invoke("stop_recording");
+}
+
+export function recordingStatus(): Promise<{ active: boolean; mode: string }> {
+  return invoke("recording_status");
+}
+
+export function appendRecording(data: string): Promise<void> {
+  return invoke("append_recording", { data });
+}
+
+export function openAreaSelector(): Promise<void> {
+  return invoke("open_area_selector");
+}
+
+export function submitArea(area: AreaRect): Promise<void> {
+  return invoke("submit_area", area);
+}
+
+export function cancelArea(): Promise<void> {
+  return invoke("cancel_area");
+}
+
+export function chooseArea(): Promise<AreaRect | null> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let stopSelected: (() => void) | undefined;
+    let stopCancelled: (() => void) | undefined;
+
+    const finish = (value: AreaRect | null) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      stopSelected?.();
+      stopCancelled?.();
+      resolve(value);
+    };
+
+    void listen<AreaRect>("area-selected", (event) => finish(event.payload))
+      .then((stop) => {
+        stopSelected = stop;
+        if (settled) {
+          stop();
+        }
+      })
+      .catch((error: unknown) => {
+        if (!settled) {
+          settled = true;
+          reject(error);
+        }
+      });
+
+    void listen("area-cancelled", () => finish(null))
+      .then((stop) => {
+        stopCancelled = stop;
+        if (settled) {
+          stop();
+        }
+      })
+      .catch((error: unknown) => {
+        if (!settled) {
+          settled = true;
+          reject(error);
+        }
+      });
+
+    void openAreaSelector().catch((error: unknown) => {
+      if (!settled) {
+        settled = true;
+        stopSelected?.();
+        stopCancelled?.();
+        reject(error);
+      }
+    });
+  });
 }
 
 export function revealSaveLocation(): Promise<void> {

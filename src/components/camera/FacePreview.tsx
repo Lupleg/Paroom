@@ -20,9 +20,8 @@ export function FacePreview({ stream }: { stream: MediaStream | null }) {
       autoPlay
       muted
       playsInline
-      data-tauri-drag-region
       aria-label="Your camera"
-      className="h-full w-full object-cover"
+      className="pointer-events-none h-full w-full object-cover"
       style={{ transform: "scaleX(-1)" }}
     />
   );

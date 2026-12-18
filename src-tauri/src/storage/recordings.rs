@@ -142,6 +142,7 @@ pub struct NewRecording {
     pub frame_rate: i64,
     pub microphone_name: Option<String>,
     pub camera_name: String,
+    pub recording_mode: String,
 }
 
 pub async fn insert_recording(
@@ -175,7 +176,7 @@ pub async fn insert_recording(
     .bind(&recording.id)
     .bind(&recording.microphone_name)
     .bind(&recording.camera_name)
-    .bind("screen")
+    .bind(&recording.recording_mode)
     .bind("h264")
     .bind("aac")
     .execute(&mut *tx)

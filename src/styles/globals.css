@@ -104,7 +104,7 @@
   }
 }
 
-html.camera-bubble,
-html.camera-bubble body {
+html.overlay-clear,
+html.overlay-clear body {
   background: transparent;
 }
