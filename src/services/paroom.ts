@@ -45,6 +45,18 @@ export function getAppInfo(): Promise<AppInfo> {
   return invoke("get_app_info");
 }
 
+export function openRecording(id: string): Promise<void> {
+  return invoke("open_recording", { id });
+}
+
+export function beginRecording(): Promise<{ id: string; filePath: string }> {
+  return invoke("begin_recording");
+}
+
+export function stopRecording(): Promise<Recording> {
+  return invoke("stop_recording");
+}
+
 export function revealSaveLocation(): Promise<void> {
   return invoke("reveal_save_location");
 }

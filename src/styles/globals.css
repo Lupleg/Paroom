@@ -103,3 +103,8 @@
     font: inherit;
   }
 }
+
+html.camera-bubble,
+html.camera-bubble body {
+  background: transparent;
+}

@@ -36,6 +36,7 @@ pub fn run() {
                 db: pool,
                 db_path: db_path.to_string_lossy().into_owned(),
             });
+            app.manage(engine::Recorder::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -45,6 +46,9 @@ pub fn run() {
             commands::get_settings,
             commands::update_setting,
             commands::reveal_save_location,
+            commands::recording::begin_recording,
+            commands::recording::stop_recording,
+            commands::recording::open_recording,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Paroom");

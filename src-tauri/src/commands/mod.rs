@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
+pub mod recording;
+
 use crate::engine;
 use crate::errors::AppError;
 use crate::platform;
