@@ -328,16 +328,47 @@ pub fn cancel_area(app: AppHandle) {
 }
 
 #[tauri::command]
+pub async fn delete_recording(
+    recorder: State<'_, Recorder>,
+    db: State<'_, AppState>,
+    id: String,
+) -> Result<(), AppError> {
+    if !storage::valid_recording_id(&id) {
+        return Err(AppError::InvalidInput("unknown recording".into()));
+    }
+    if recorder
+        .lock()
+        .as_ref()
+        .is_some_and(|session| session.id == id)
+    {
+        return Err(AppError::Message(
+            "Stop the recording before deleting it.".into(),
+        ));
+    }
+    let Some(saved) = storage::recording(&db.db, &id).await? else {
+        return Err(AppError::InvalidInput(
+            "That recording is not in the library.".into(),
+        ));
+    };
+    remove_saved_file(&saved.file_path)?;
+    if let Some(thumbnail) = saved.thumbnail_path.as_deref() {
+        remove_saved_file(thumbnail)?;
+    }
+    if !storage::delete_recording(&db.db, &id).await? {
+        return Err(AppError::InvalidInput(
+            "That recording is not in the library.".into(),
+        ));
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn open_recording(
     app: AppHandle,
     db: State<'_, AppState>,
     id: String,
 ) -> Result<(), AppError> {
-    if id.len() > 80
-        || id
-            .chars()
-            .any(|ch| !ch.is_ascii_alphanumeric() && ch != '-' && ch != '_')
-    {
+    if !storage::valid_recording_id(&id) {
         return Err(AppError::InvalidInput("unknown recording".into()));
     }
     let Some(path) = storage::recording_path(&db.db, &id).await? else {
@@ -617,10 +648,59 @@ fn stop_child(child: &mut Child) {
     }
 }
 
+fn remove_saved_file(path: &str) -> Result<(), AppError> {
+    if path.is_empty() {
+        return Ok(());
+    }
+    let path = PathBuf::from(path);
+    match std::fs::symlink_metadata(&path) {
+        Ok(meta) if meta.file_type().is_dir() => Err(AppError::Message(
+            "The saved path is a folder, so the recording was left in place.".into(),
+        )),
+        Ok(_) => {
+            std::fs::remove_file(&path)?;
+            Ok(())
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
 #[cfg(unix)]
 fn interrupt(child: &Child) {
     unsafe {
         libc::kill(child.id() as i32, libc::SIGINT);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::remove_saved_file;
+
+    #[test]
+    fn missing_file_is_already_gone() {
+        let path = std::env::temp_dir().join("paroom-missing-recording.mov");
+        let _ = std::fs::remove_file(&path);
+        assert!(remove_saved_file(&path.to_string_lossy()).is_ok());
+    }
+
+    #[test]
+    fn deletes_a_regular_file_and_refuses_a_folder() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let file = std::env::temp_dir().join(format!("paroom-delete-{nanos}.mov"));
+        let folder = std::env::temp_dir().join(format!("paroom-delete-dir-{nanos}"));
+        std::fs::write(&file, b"video").unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+
+        assert!(remove_saved_file(&file.to_string_lossy()).is_ok());
+        assert!(!file.exists());
+        assert!(remove_saved_file(&folder.to_string_lossy()).is_err());
+        assert!(folder.is_dir());
+
+        let _ = std::fs::remove_dir(&folder);
     }
 }
 

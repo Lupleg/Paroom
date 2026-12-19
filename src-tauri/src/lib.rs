@@ -49,6 +49,7 @@ pub fn run() {
             commands::recording::begin_recording,
             commands::recording::stop_recording,
             commands::recording::open_recording,
+            commands::recording::delete_recording,
             commands::recording::recording_status,
             commands::recording::append_recording,
             commands::recording::open_area_selector,

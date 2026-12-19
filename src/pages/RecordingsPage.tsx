@@ -43,7 +43,7 @@ export function RecordingsPage() {
       <PageHeader
         kicker="Library"
         title="Recordings"
-        description="Files stay in the folder you chose. This list is the local catalog."
+        description="Open a recording, or delete it and its video file from this computer."
       />
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_8rem]">

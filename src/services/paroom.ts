@@ -50,6 +50,10 @@ export function openRecording(id: string): Promise<void> {
   return invoke("open_recording", { id });
 }
 
+export function deleteRecording(id: string): Promise<void> {
+  return invoke("delete_recording", { id });
+}
+
 export type CaptureMode = "screen" | "area" | "camera";
 
 export type AreaRect = {

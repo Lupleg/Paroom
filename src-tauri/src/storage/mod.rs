@@ -4,8 +4,8 @@ mod settings;
 
 pub use db::{AppState, connect, migrate};
 pub use recordings::{
-    DashboardStats, NewRecording, Recording, dashboard_stats, insert_recording, list_recordings,
-    parse_direction, parse_sort, recording_path,
+    DashboardStats, NewRecording, Recording, dashboard_stats, delete_recording, insert_recording,
+    list_recordings, parse_direction, parse_sort, recording, recording_path, valid_recording_id,
 };
 pub use settings::{
     KEY_SAVE_LOCATION, Settings, load_settings, seed_settings, update_setting, validate_setting,
@@ -118,16 +118,14 @@ mod tests {
             .unwrap();
         assert_eq!(still_there, 1);
 
-        sqlx::query("DELETE FROM recordings WHERE id = ?1")
-            .bind("rec-1")
-            .execute(&pool)
-            .await
-            .unwrap();
+        assert!(delete_recording(&pool, "rec-1").await.unwrap());
+        assert!(!delete_recording(&pool, "rec-1").await.unwrap());
         let metadata_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM recording_metadata")
             .fetch_one(&pool)
             .await
             .unwrap();
         assert_eq!(metadata_left, 0);
+        assert!(recording(&pool, "rec-1").await.unwrap().is_none());
 
         pool.close().await;
         let _ = std::fs::remove_file(&path);
