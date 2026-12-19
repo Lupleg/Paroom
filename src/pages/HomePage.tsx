@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Clapperboard, Film, FolderOpen, HardDrive, Search, Settings } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/PageHeader";
 import { RecordingRow } from "@/components/library/RecordingRow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,18 +18,25 @@ export function HomePage() {
   const [draft, setDraft] = useState("");
 
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        kicker="Library"
-        title="Record on this computer"
-        description="Paroom keeps the recording and the file on this machine. There is no account and no upload."
-        actions={
-          <Button size="lg" onClick={() => setPage("record")}>
-            <span className="size-2 rounded-full bg-record" aria-hidden="true" />
-            Start recording
-          </Button>
-        }
-      />
+    <div className="flex flex-col gap-6">
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="text-[2rem] leading-none font-medium tracking-tight">Home</h1>
+        <Button size="lg" onClick={() => setPage("record")}>
+          <span className="size-2 rounded-full bg-record" aria-hidden="true" />
+          Record
+        </Button>
+      </header>
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ActionTile
+          icon={<span className="size-2.5 rounded-full bg-record" aria-hidden="true" />}
+          title="Record"
+          onClick={() => setPage("record")}
+        />
+        <ActionTile icon={<Film className="size-5" />} title="Recordings" onClick={() => setPage("recordings")} />
+        <ActionTile icon={<Clapperboard className="size-5" />} title="Studios" onClick={() => setPage("studios")} />
+        <ActionTile icon={<Settings className="size-5" />} title="Settings" onClick={() => setPage("settings")} />
+      </section>
 
       <form
         className="flex max-w-lg gap-2"
@@ -42,30 +49,41 @@ export function HomePage() {
         <label className="sr-only" htmlFor="library-search">
           Search recordings
         </label>
-        <Input
-          id="library-search"
-          value={draft}
-          placeholder="Search recordings"
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <Button type="submit" variant="outline">
-          Search
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="library-search"
+            className="pl-9"
+            value={draft}
+            placeholder="Search"
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </div>
+        <Button type="submit" variant="outline" size="icon" aria-label="Search recordings">
+          <Search />
         </Button>
       </form>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {loading && !dashboard ? (
-        <p className="text-sm text-muted-foreground">Loading library…</p>
-      ) : null}
+      {loading && !dashboard ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
 
       <section className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Recordings" value={dashboard ? String(dashboard.totalRecordings) : "—"} />
         <Stat
-          label="Library size"
-          value={dashboard ? formatBytes(dashboard.storageBytes) : "—"}
-          detail="Sum of saved files"
+          icon={<Film className="size-5" />}
+          label="Recordings"
+          value={dashboard ? String(dashboard.totalRecordings) : "—"}
         />
-        <Stat label="Saved to" value={dashboard?.saveLocation ?? "—"} truncate />
+        <Stat
+          icon={<HardDrive className="size-5" />}
+          label="Size"
+          value={dashboard ? formatBytes(dashboard.storageBytes) : "—"}
+        />
+        <Stat
+          icon={<FolderOpen className="size-5" />}
+          label="Folder"
+          value={dashboard?.saveLocation ?? "—"}
+          truncate
+        />
       </section>
 
       <section>
@@ -81,27 +99,54 @@ export function HomePage() {
   );
 }
 
+function ActionTile({
+  icon,
+  title,
+  onClick,
+}: {
+  icon: ReactNode;
+  title: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-h-24 items-center gap-4 rounded-[1.4rem] border border-border bg-card px-5 py-4 text-left shadow-soft transition-colors hover:bg-accent"
+    >
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-muted text-foreground">
+        {icon}
+      </span>
+      <span className="text-base font-medium tracking-tight">{title}</span>
+    </button>
+  );
+}
+
 function Stat({
+  icon,
   label,
   value,
-  detail,
   truncate = false,
 }: {
+  icon: ReactNode;
   label: string;
   value: string;
-  detail?: string;
   truncate?: boolean;
 }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-border bg-card px-4 py-4 shadow-soft">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div
-        className={truncate ? "mt-2 truncate text-sm" : "mt-2 text-2xl font-medium tracking-tight tabular-nums"}
-        title={value}
-      >
-        {value}
+    <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card px-4 py-4 shadow-soft">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-muted text-foreground">
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div
+          className={truncate ? "mt-1 truncate text-sm" : "mt-1 text-xl font-medium tracking-tight tabular-nums"}
+          title={value}
+        >
+          {value}
+        </div>
       </div>
-      {detail ? <div className="mt-1 text-xs text-muted-foreground">{detail}</div> : null}
     </div>
   );
 }
@@ -118,8 +163,9 @@ function RecentList() {
 
   if (recent.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-border bg-card/60 px-5 py-10 text-sm text-muted-foreground">
-        No recordings yet. New recordings will be listed here after they are saved locally.
+      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-card/60 px-5 py-10 text-sm text-muted-foreground">
+        <Film className="size-5" />
+        No recordings yet
       </div>
     );
   }
