@@ -20,23 +20,21 @@ export function Sidebar() {
   const storageBytes = useLibraryStore((state) => state.dashboard?.storageBytes);
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex items-center gap-3 px-5 pt-6">
-        <Mark />
-        <div>
-          <div className="text-sm font-medium tracking-tight">Paroom</div>
-          <div className="text-xs text-muted-foreground">Local recorder</div>
+    <aside className="flex w-60 shrink-0 flex-col bg-sidebar px-4 text-sidebar-foreground">
+      <div className="flex items-center gap-3 pt-6">
+        <Mark className="size-8 shrink-0" />
+        <div className="min-w-0">
+          <div className="text-sm font-medium leading-none tracking-tight">Paroom</div>
+          <div className="mt-1 text-xs leading-none text-muted-foreground">Local recorder</div>
         </div>
       </div>
 
-      <div className="px-4 pt-6">
-        <Button className="w-full" onClick={() => setPage("record")}>
-          <span className="size-2 rounded-full bg-record" aria-hidden="true" />
-          New recording
-        </Button>
-      </div>
+      <Button className="mt-6 w-full" onClick={() => setPage("record")}>
+        <span className="size-2 shrink-0 rounded-full bg-record" aria-hidden="true" />
+        New recording
+      </Button>
 
-      <nav className="mt-5 flex flex-1 flex-col gap-1 px-3" aria-label="Primary">
+      <nav className="mt-5 flex flex-1 flex-col gap-1" aria-label="Primary">
         {ITEMS.map((item) => {
           const Icon = item.icon;
           const active = page === item.page;
@@ -47,18 +45,18 @@ export function Sidebar() {
               aria-current={active ? "page" : undefined}
               onClick={() => setPage(item.page)}
               className={cn(
-                "flex h-10 items-center gap-2.5 rounded-xl px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground",
+                "grid h-10 grid-cols-[2rem_minmax(0,1fr)] items-center gap-3 rounded-xl px-0 text-left text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground",
                 active && "bg-card font-medium text-foreground shadow-soft",
               )}
             >
-              <Icon className="size-4" />
-              {item.label}
+              <Icon className="size-4 justify-self-center" />
+              <span className="truncate leading-none">{item.label}</span>
             </button>
           );
         })}
       </nav>
 
-      <div className="px-5 pb-5 text-xs text-muted-foreground">
+      <div className="pb-5 text-xs leading-none text-muted-foreground">
         {storageBytes === undefined ? "Library" : `${formatBytes(storageBytes)} saved`}
       </div>
     </aside>

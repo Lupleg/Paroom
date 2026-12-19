@@ -147,7 +147,7 @@ export function RecordPage() {
       {loadError ? <p className="text-sm text-destructive">{loadError}</p> : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-      <div className="grid items-center gap-6 rounded-[1.6rem] border border-border bg-card p-5 shadow-soft min-[900px]:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] min-[900px]:gap-8 min-[900px]:p-8">
+      <div className="grid items-center gap-6 rounded-[1.6rem] border border-border bg-card p-5 shadow-soft min-[900px]:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] min-[900px]:gap-8 min-[900px]:p-8">
         <div className="flex justify-center">
           <AvatarFrame className="size-48 sm:size-60 min-[900px]:size-72">
             <div className="relative h-full w-full">
@@ -167,7 +167,7 @@ export function RecordPage() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="grid gap-2 sm:grid-cols-3 min-[900px]:grid-cols-1" role="radiogroup" aria-label="What to record">
+          <div className="flex flex-col gap-2" role="radiogroup" aria-label="What to record">
             {MODES.map((item) => {
               const selected = mode === item.id;
               const Icon = item.icon;
@@ -180,7 +180,7 @@ export function RecordPage() {
                   disabled={starting}
                   onClick={() => setMode(item.id)}
                   className={cn(
-                    "flex items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-colors min-[900px]:px-4",
+                    "grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-colors",
                     selected
                       ? "border-foreground bg-foreground text-background"
                       : "border-border bg-background hover:bg-accent",
@@ -188,15 +188,20 @@ export function RecordPage() {
                 >
                   <span
                     className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-full",
-                      selected ? "bg-background/12" : "bg-muted",
+                      "flex size-10 items-center justify-center rounded-full",
+                      selected ? "bg-background/15" : "bg-muted",
                     )}
                   >
-                    <Icon className="size-4" />
+                    <Icon className="size-[18px]" strokeWidth={1.75} />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium">{item.title}</span>
-                    <span className={cn("mt-0.5 block text-xs", selected ? "text-background/70" : "text-muted-foreground")}>
+                    <span className="block text-sm font-medium leading-none">{item.title}</span>
+                    <span
+                      className={cn(
+                        "mt-1.5 block text-xs leading-none",
+                        selected ? "text-background/70" : "text-muted-foreground",
+                      )}
+                    >
                       {item.detail}
                     </span>
                   </span>
