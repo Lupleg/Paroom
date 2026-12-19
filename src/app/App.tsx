@@ -10,6 +10,7 @@ import { HomePage } from "@/pages/HomePage";
 import { RecordPage } from "@/pages/RecordPage";
 import { RecordingsPage } from "@/pages/RecordingsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { StudiosPage } from "@/pages/StudiosPage";
 import { inDesktopShell } from "@/services/paroom";
 import { useLibraryStore } from "@/store/library-store";
 import { useSettingsStore } from "@/store/settings-store";
@@ -83,6 +84,7 @@ export function App() {
           ) : null}
           {page === "home" ? <HomePage /> : null}
           {page === "recordings" ? <RecordingsPage /> : null}
+          {page === "studios" ? <StudiosPage /> : null}
           {page === "record" ? <RecordPage /> : null}
           {page === "settings" ? <SettingsPage /> : null}
           {page === "about" ? <AboutPage /> : null}

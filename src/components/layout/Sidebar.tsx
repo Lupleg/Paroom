@@ -1,4 +1,4 @@
-import { Film, House, Info, Settings } from "lucide-react";
+import { Clapperboard, Film, House, Info, Settings } from "lucide-react";
 
 import { Mark } from "@/components/layout/Mark";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { cn } from "@/utils/cn";
 const ITEMS: Array<{ page: Page; label: string; icon: typeof House }> = [
   { page: "home", label: "Home", icon: House },
   { page: "recordings", label: "Recordings", icon: Film },
+  { page: "studios", label: "Studios", icon: Clapperboard },
   { page: "settings", label: "Settings", icon: Settings },
   { page: "about", label: "About", icon: Info },
 ];
