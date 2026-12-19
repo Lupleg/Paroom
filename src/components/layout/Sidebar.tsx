@@ -2,9 +2,7 @@ import { Clapperboard, Film, House, Info, Scale, Settings } from "lucide-react";
 
 import { Mark } from "@/components/layout/Mark";
 import { Button } from "@/components/ui/button";
-import { useLibraryStore } from "@/store/library-store";
 import { useUiStore, type Page } from "@/store/ui-store";
-import { formatBytes } from "@/utils/format";
 import { cn } from "@/utils/cn";
 
 const ITEMS: Array<{ page: Page; label: string; icon: typeof House }> = [
@@ -18,7 +16,6 @@ const ITEMS: Array<{ page: Page; label: string; icon: typeof House }> = [
 export function Sidebar() {
   const page = useUiStore((state) => state.page);
   const setPage = useUiStore((state) => state.setPage);
-  const storageBytes = useLibraryStore((state) => state.dashboard?.storageBytes);
 
   return (
     <aside className="flex w-60 shrink-0 flex-col bg-sidebar px-4 text-sidebar-foreground">
@@ -73,9 +70,6 @@ export function Sidebar() {
           <Scale className="size-4 justify-self-center" />
           <span className="truncate leading-none">Legal</span>
         </button>
-        <div className="mt-3 text-xs leading-none text-muted-foreground">
-          {storageBytes === undefined ? "Library" : `${formatBytes(storageBytes)} saved`}
-        </div>
       </div>
     </aside>
   );
