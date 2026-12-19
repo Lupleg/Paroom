@@ -3,7 +3,7 @@ name: Build
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, prods]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -111,58 +111,67 @@ jobs:
     name: Publish release
     needs: [windows, macos-arm, macos-intel]
     if: |
-      startsWith(github.ref, 'refs/tags/v') &&
-      !cancelled() &&
-      (needs.windows.result == 'success' || needs.macos-arm.result == 'success' || needs.macos-intel.result == 'success')
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/prods' || startsWith(github.ref, 'refs/tags/v')) &&
+      needs.windows.result == 'success' &&
+      needs.macos-arm.result == 'success' &&
+      needs.macos-intel.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download the Windows installer
-        if: needs.windows.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: paroom-windows-exe
           path: release
 
       - name: Download the Apple Silicon installer
-        if: needs.macos-arm.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: paroom-macos-arm64-dmg
           path: release
 
       - name: Download the Intel installer
-        if: needs.macos-intel.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: paroom-macos-x64-dmg
           path: release
 
-      - name: Publish the installers that were built
+      - name: Publish the Mac and Windows installers
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          shopt -s nullglob
-          files=(release/*)
-          if [[ ${#files[@]} -eq 0 ]]; then
-            echo "No installers were produced."
-            exit 1
-          fi
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          tag="v${version}"
+          windows="release/Paroom-Setup-${version}.exe"
+          arm="release/Paroom-${version}-macos-arm64.dmg"
+          intel="release/Paroom-${version}-macos-x64.dmg"
+
+          for file in "$windows" "$arm" "$intel"; do
+            if [[ ! -f "$file" ]]; then
+              echo "Missing installer: $file"
+              ls -la release || true
+              exit 1
+            fi
+          done
 
           notes="Paroom ${version}"$'\n\n'
-          notes+="Each installer was built on a runner for that operating system."$'\n\n'
-          for file in "${files[@]}"; do
-            notes+="- $(basename "$file")"$'\n'
-          done
-          notes+=$'\n'"A platform that failed is omitted. These builds are unsigned."$'\n'
+          notes+="Install one of these files:"$'\n\n'
+          notes+="- \`Paroom-Setup-${version}.exe\` — Windows installer"$'\n'
+          notes+="- \`Paroom-${version}-macos-arm64.dmg\` — Mac with Apple Silicon"$'\n'
+          notes+="- \`Paroom-${version}-macos-x64.dmg\` — Intel Mac"$'\n\n'
+          notes+="These builds are unsigned. On a Mac, open the DMG, drag Paroom to Applications, then right-click the app and choose Open the first time. On Windows, run the setup file and allow the installer if SmartScreen asks."$'\n'
 
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "Paroom ${version}" --notes "$notes"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$windows" "$arm" "$intel" --clobber
+            gh release edit "$tag" --title "Paroom ${version}" --notes "$notes" --latest
           else
-            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+            gh release create "$tag" "$windows" "$arm" "$intel" \
+              --target "$GITHUB_SHA" \
               --title "Paroom ${version}" \
-              --notes "$notes"
+              --notes "$notes" \
+              --latest
           fi
