@@ -4,7 +4,6 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { useSettingsStore } from "@/store/settings-store";
 import {
   COUNTDOWN_OPTIONS,
@@ -29,7 +28,7 @@ export function SettingsPage() {
       <PageHeader
         kicker="Preferences"
         title="Settings"
-        description="These choices are stored in the local database and apply the next time you record."
+        description="These choices are stored on this computer and apply the next time you record."
       />
 
       <div className="flex min-h-5 items-center gap-3 text-sm">
@@ -39,7 +38,7 @@ export function SettingsPage() {
       </div>
 
       {settings ? (
-        <div className="flex max-w-xl flex-col gap-8">
+        <div className="flex max-w-2xl flex-col gap-4">
           <Section title="Recording">
             <SettingSelect
               id="resolution"
@@ -71,8 +70,6 @@ export function SettingsPage() {
             />
           </Section>
 
-          <Separator />
-
           <Section title="Webcam">
             <SettingSelect
               id="webcam-position"
@@ -83,32 +80,22 @@ export function SettingsPage() {
             />
           </Section>
 
-          <Separator />
-
           <Section title="Devices">
-            <div>
-              <div className="text-sm font-medium">Microphone</div>
-              <p className="mt-1 text-sm text-muted-foreground">System default</p>
-            </div>
-            <div>
-              <div className="text-sm font-medium">Camera</div>
-              <p className="mt-1 text-sm text-muted-foreground">System default</p>
-            </div>
-            <p className="text-sm leading-6 text-muted-foreground">
+            <Row label="Microphone" value="System default" />
+            <Row label="Camera" value="System default" />
+            <p className="px-1 text-sm leading-6 text-muted-foreground">
               Device lists appear when microphone and camera detection is linked. The saved choice
               is system default until then.
             </p>
           </Section>
 
-          <Separator />
-
           <Section title="Storage">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-3">
               <Label>Recordings folder</Label>
-              <p className="break-all text-sm" title={settings.saveLocation}>
+              <p className="break-all rounded-xl bg-muted px-3 py-2 text-sm" title={settings.saveLocation}>
                 {settings.saveLocation}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" onClick={() => void chooseFolder()}>
                   Change folder
                 </Button>
@@ -118,8 +105,6 @@ export function SettingsPage() {
               </div>
             </div>
           </Section>
-
-          <Separator />
 
           <Section title="Appearance">
             <SettingSelect
@@ -138,10 +123,19 @@ export function SettingsPage() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4">
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
       <h2 className="text-sm font-medium">{title}</h2>
-      {children}
+      <div className="mt-4 flex flex-col gap-4">{children}</div>
     </section>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="text-sm font-medium">{label}</div>
+      <div className="text-sm text-muted-foreground">{value}</div>
+    </div>
   );
 }
 
@@ -159,7 +153,7 @@ function SettingSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
       <Label htmlFor={id}>{label}</Label>
       <Select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
         {options.map((option) => (

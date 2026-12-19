@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Crop, Monitor, UserRound } from "lucide-react";
 
 import { AvatarFrame } from "@/components/camera/AvatarFrame";
 import { FacePreview } from "@/components/camera/FacePreview";
@@ -18,10 +19,15 @@ import { useSettingsStore } from "@/store/settings-store";
 import { useUiStore } from "@/store/ui-store";
 import { cn } from "@/utils/cn";
 
-const MODES: Array<{ id: CaptureMode; title: string; detail: string }> = [
-  { id: "screen", title: "Full screen", detail: "The whole display" },
-  { id: "area", title: "Selected area", detail: "Drag a region" },
-  { id: "camera", title: "Camera", detail: "Just your face" },
+const MODES: Array<{
+  id: CaptureMode;
+  title: string;
+  detail: string;
+  icon: typeof Monitor;
+}> = [
+  { id: "screen", title: "Full screen", detail: "The whole display", icon: Monitor },
+  { id: "area", title: "Selected area", detail: "Drag a region", icon: Crop },
+  { id: "camera", title: "Camera", detail: "Just your face", icon: UserRound },
 ];
 
 export function RecordPage() {
@@ -130,7 +136,7 @@ export function RecordPage() {
       <PageHeader
         kicker="Capture"
         title="New recording"
-        description="Choose what to capture. Your face stays in a framed circle you can drag anywhere while recording."
+        description="Choose what to capture. Your face stays in a framed circle you can drag while recording."
         actions={
           <Button variant="ghost" onClick={() => setPage("home")} disabled={starting}>
             Back
@@ -141,61 +147,76 @@ export function RecordPage() {
       {loadError ? <p className="text-sm text-destructive">{loadError}</p> : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-      <div className="flex flex-col items-center gap-6 py-2">
-        <AvatarFrame className="size-72">
-          <div className="relative h-full w-full">
-            {stream ? <FacePreview stream={stream} /> : null}
-            {!stream ? (
-              <div className="flex h-full items-center px-8 text-center text-sm leading-6 text-white">
-                {cameraError ?? "Opening the camera…"}
-              </div>
-            ) : null}
-            {countdown !== null ? (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-6xl font-medium text-white tabular-nums">
-                {countdown}
-              </div>
-            ) : null}
-          </div>
-        </AvatarFrame>
-
-        <div className="grid w-full max-w-xl grid-cols-3 gap-2" role="radiogroup" aria-label="What to record">
-          {MODES.map((item) => {
-            const selected = mode === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                disabled={starting}
-                onClick={() => setMode(item.id)}
-                className={cn(
-                  "rounded-xl border px-3 py-3 text-left transition-colors",
-                  selected
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border bg-card hover:bg-accent",
-                )}
-              >
-                <div className="text-sm font-medium">{item.title}</div>
-                <div className={cn("mt-1 text-xs", selected ? "text-background/70" : "text-muted-foreground")}>
-                  {item.detail}
+      <div className="grid items-center gap-6 rounded-[1.6rem] border border-border bg-card p-5 shadow-soft min-[900px]:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] min-[900px]:gap-8 min-[900px]:p-8">
+        <div className="flex justify-center">
+          <AvatarFrame className="size-48 sm:size-60 min-[900px]:size-72">
+            <div className="relative h-full w-full">
+              {stream ? <FacePreview stream={stream} /> : null}
+              {!stream ? (
+                <div className="flex h-full items-center px-8 text-center text-sm leading-6 text-white">
+                  {cameraError ?? "Opening the camera…"}
                 </div>
-              </button>
-            );
-          })}
+              ) : null}
+              {countdown !== null ? (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/45 text-6xl font-medium text-white tabular-nums">
+                  {countdown}
+                </div>
+              ) : null}
+            </div>
+          </AvatarFrame>
         </div>
 
-        <p className="max-w-md text-center text-sm leading-6 text-muted-foreground">
-          {mode === "screen"
-            ? "Records the display. Drag the portrait anywhere; it stays on top and is part of the video."
-            : mode === "area"
-              ? "You draw the region first. The portrait starts inside that region, and you can drag it."
-              : "Records only the camera, as a square portrait you can still move around the screen."}
-        </p>
-        <Button size="lg" onClick={() => void start()} disabled={starting || (!ready && mode !== "camera")}>
-          <span className="size-2 rounded-full bg-record" aria-hidden="true" />
-          {startLabel}
-        </Button>
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-2 sm:grid-cols-3 min-[900px]:grid-cols-1" role="radiogroup" aria-label="What to record">
+            {MODES.map((item) => {
+              const selected = mode === item.id;
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={starting}
+                  onClick={() => setMode(item.id)}
+                  className={cn(
+                    "flex items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-colors min-[900px]:px-4",
+                    selected
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border bg-background hover:bg-accent",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex size-9 shrink-0 items-center justify-center rounded-full",
+                      selected ? "bg-background/12" : "bg-muted",
+                    )}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">{item.title}</span>
+                    <span className={cn("mt-0.5 block text-xs", selected ? "text-background/70" : "text-muted-foreground")}>
+                      {item.detail}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-sm leading-6 text-muted-foreground">
+            {mode === "screen"
+              ? "Records the display. Drag the portrait anywhere; it stays on top and is part of the video."
+              : mode === "area"
+                ? "You draw the region first. The portrait starts inside that region, and you can drag it."
+                : "Records only the camera, as a square portrait you can still move around the screen."}
+          </p>
+          <Button size="lg" onClick={() => void start()} disabled={starting || (!ready && mode !== "camera")}>
+            <span className="size-2 rounded-full bg-record" aria-hidden="true" />
+            {startLabel}
+          </Button>
+        </div>
       </div>
     </div>
   );

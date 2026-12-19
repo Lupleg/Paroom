@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { X } from "lucide-react";
 
 import { Sidebar } from "@/components/layout/Sidebar";
 import { useAppData } from "@/hooks/use-app-data";
@@ -13,12 +14,14 @@ import { inDesktopShell } from "@/services/paroom";
 import { useLibraryStore } from "@/store/library-store";
 import { useSettingsStore } from "@/store/settings-store";
 import { useUiStore } from "@/store/ui-store";
+import { cn } from "@/utils/cn";
 
 export function App() {
   const page = useUiStore((state) => state.page);
   const banner = useUiStore((state) => state.banner);
   const setPage = useUiStore((state) => state.setPage);
   const setBanner = useUiStore((state) => state.setBanner);
+  const clearBanner = useUiStore((state) => state.clearBanner);
   const theme = useSettingsStore((state) => state.settings?.theme ?? "system");
   const loadDashboard = useLibraryStore((state) => state.loadDashboard);
   const loadRecordings = useLibraryStore((state) => state.loadRecordings);
@@ -57,11 +60,26 @@ export function App() {
     <div className="flex h-full min-h-0 bg-background text-foreground">
       <Sidebar />
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-5xl flex-col px-8 py-8">
+        <div className="mx-auto flex w-full max-w-5xl flex-col px-8 py-8 lg:px-10">
           {banner ? (
-            <p className={banner.error ? "mb-4 text-sm text-destructive" : "mb-4 text-sm text-muted-foreground"}>
-              {banner.text}
-            </p>
+            <div
+              className={cn(
+                "mb-6 flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
+                banner.error
+                  ? "border-destructive/20 bg-destructive/8 text-destructive"
+                  : "border-border bg-card text-foreground shadow-soft",
+              )}
+            >
+              <p>{banner.text}</p>
+              <button
+                type="button"
+                aria-label="Dismiss message"
+                className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => clearBanner()}
+              >
+                <X className="size-4" />
+              </button>
+            </div>
           ) : null}
           {page === "home" ? <HomePage /> : null}
           {page === "recordings" ? <RecordingsPage /> : null}

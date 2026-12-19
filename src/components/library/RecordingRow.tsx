@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Play, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { deleteRecording, errorMessage, openRecording } from "@/services/paroom";
@@ -31,7 +32,7 @@ export function RecordingRow({ recording }: { recording: Recording }) {
   if (confirming) {
     return (
       <li
-        className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-3 bg-muted/50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
         onKeyDown={(event) => {
           if (event.key === "Escape" && !deleting) {
             setConfirming(false);
@@ -40,7 +41,7 @@ export function RecordingRow({ recording }: { recording: Recording }) {
       >
         <div className="min-w-0">
           <div className="truncate text-sm font-medium">Delete “{recording.title}”?</div>
-          <div className="text-xs text-muted-foreground">
+          <div className="mt-1 text-xs text-muted-foreground">
             This removes the video file from this computer.
           </div>
         </div>
@@ -72,37 +73,43 @@ export function RecordingRow({ recording }: { recording: Recording }) {
   }
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-2 pr-2">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_4.5rem_5rem_auto]">
       <button
         type="button"
         title="Open recording"
-        className="min-w-0 px-4 py-3 text-left hover:bg-muted"
+        className="flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-muted"
         onClick={() => {
           void openRecording(recording.id).catch((error: unknown) => {
             setBanner({ text: errorMessage(error), error: true });
           });
         }}
       >
-        <div className="truncate text-sm font-medium">{recording.title}</div>
-        <div className="truncate text-xs text-muted-foreground">
-          {formatRecordedAt(recording.createdAt)}
-          {recording.resolution ? ` · ${recording.resolution}` : ""}
-        </div>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+          <Play className="size-3.5 fill-current" />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium">{recording.title}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {formatRecordedAt(recording.createdAt)}
+            {recording.resolution ? ` · ${recording.resolution}` : ""}
+          </span>
+        </span>
       </button>
-      <span className="text-sm tabular-nums text-muted-foreground">
+      <span className="hidden text-right text-sm tabular-nums text-muted-foreground sm:block">
         {formatDuration(recording.duration)}
       </span>
-      <span className="text-sm tabular-nums text-muted-foreground">
+      <span className="hidden text-right text-sm tabular-nums text-muted-foreground sm:block">
         {formatBytes(recording.fileSize)}
       </span>
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size="icon"
+        className="size-9 text-muted-foreground hover:text-destructive"
         aria-label={`Delete ${recording.title}`}
         onClick={() => setConfirming(true)}
       >
-        Delete
+        <Trash2 />
       </Button>
     </li>
   );

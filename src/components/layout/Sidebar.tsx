@@ -1,6 +1,7 @@
 import { Film, House, Info, Settings } from "lucide-react";
 
 import { Mark } from "@/components/layout/Mark";
+import { Button } from "@/components/ui/button";
 import { useLibraryStore } from "@/store/library-store";
 import { useUiStore, type Page } from "@/store/ui-store";
 import { formatBytes } from "@/utils/format";
@@ -19,16 +20,23 @@ export function Sidebar() {
   const storageBytes = useLibraryStore((state) => state.dashboard?.storageBytes);
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground">
-      <div className="flex items-center gap-2.5 px-5 pt-5">
+    <aside className="flex w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
+      <div className="flex items-center gap-3 px-5 pt-6">
         <Mark />
         <div>
           <div className="text-sm font-medium tracking-tight">Paroom</div>
-          <div className="text-xs text-muted-foreground">Offline</div>
+          <div className="text-xs text-muted-foreground">Local recorder</div>
         </div>
       </div>
 
-      <nav className="mt-6 flex flex-1 flex-col gap-1 px-3" aria-label="Primary">
+      <div className="px-4 pt-6">
+        <Button className="w-full" onClick={() => setPage("record")}>
+          <span className="size-2 rounded-full bg-record" aria-hidden="true" />
+          New recording
+        </Button>
+      </div>
+
+      <nav className="mt-5 flex flex-1 flex-col gap-1 px-3" aria-label="Primary">
         {ITEMS.map((item) => {
           const Icon = item.icon;
           const active = page === item.page;
@@ -39,11 +47,11 @@ export function Sidebar() {
               aria-current={active ? "page" : undefined}
               onClick={() => setPage(item.page)}
               className={cn(
-                "flex h-9 items-center gap-2 rounded-md px-2.5 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground",
-                active && "bg-muted font-medium text-foreground",
+                "flex h-10 items-center gap-2.5 rounded-xl px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground",
+                active && "bg-card font-medium text-foreground shadow-soft",
               )}
             >
-              <Icon />
+              <Icon className="size-4" />
               {item.label}
             </button>
           );
@@ -51,7 +59,7 @@ export function Sidebar() {
       </nav>
 
       <div className="px-5 pb-5 text-xs text-muted-foreground">
-        Library · {storageBytes === undefined ? "—" : formatBytes(storageBytes)}
+        {storageBytes === undefined ? "Library" : `${formatBytes(storageBytes)} saved`}
       </div>
     </aside>
   );

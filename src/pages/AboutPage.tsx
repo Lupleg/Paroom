@@ -1,7 +1,6 @@
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { useSettingsStore } from "@/store/settings-store";
 
 export function AboutPage() {
@@ -27,13 +26,10 @@ export function AboutPage() {
         <Badge variant="outline">{info?.captureReady ? "Capture ready" : "Capture not linked"}</Badge>
       </div>
 
-      <dl className="grid gap-4 text-sm">
+      <dl className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         <Fact label="Version" value={info ? `${info.name} ${info.version}` : undefined} />
         <Fact label="Identifier" value={info?.identifier} />
-        <Fact
-          label="System"
-          value={info ? `${info.platform} · ${info.arch}` : undefined}
-        />
+        <Fact label="System" value={info ? `${info.platform} · ${info.arch}` : undefined} />
         <Fact label="Screen capture" value={info?.captureBackend} />
         <Fact label="Audio" value={info?.audioBackend} />
         <Fact label="Camera" value={info?.cameraBackend} />
@@ -41,8 +37,6 @@ export function AboutPage() {
         <Fact label="Database" value={info?.databasePath} />
         <Fact label="Recordings" value={info?.saveLocation} />
       </dl>
-
-      <Separator />
 
       <div className="flex flex-col gap-3 text-sm leading-6 text-muted-foreground">
         <p>
@@ -63,7 +57,7 @@ export function AboutPage() {
 
 function Fact({ label, value }: { label: string; value?: string }) {
   return (
-    <div className="grid gap-1 sm:grid-cols-[9rem_minmax(0,1fr)]">
+    <div className="grid gap-1 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-start">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="break-all">{value ?? "—"}</dd>
     </div>

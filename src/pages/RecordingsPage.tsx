@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RecordingRow } from "@/components/library/RecordingRow";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useLibraryStore } from "@/store/library-store";
 import type { RecordingSort, SortDirection } from "@/types/recording";
@@ -46,47 +45,47 @@ export function RecordingsPage() {
         description="Open a recording, or delete it and its video file from this computer."
       />
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_8rem]">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="recordings-search">Search</Label>
-          <Input
-            id="recordings-search"
-            value={draft}
-            placeholder="Title"
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="recordings-sort">Sort</Label>
-          <Select
-            id="recordings-sort"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as RecordingSort)}
-          >
-            <option value="createdAt">Date</option>
-            <option value="title">Title</option>
-            <option value="duration">Duration</option>
-            <option value="fileSize">Size</option>
-          </Select>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="recordings-direction">Order</Label>
-          <Select
-            id="recordings-direction"
-            value={direction}
-            onChange={(event) => setDirection(event.target.value as SortDirection)}
-          >
-            <option value="desc">Descending</option>
-            <option value="asc">Ascending</option>
-          </Select>
-        </div>
+      <div className="grid gap-3 rounded-2xl border border-border bg-card p-3 shadow-soft sm:grid-cols-[minmax(0,1fr)_10rem_9rem]">
+        <label className="sr-only" htmlFor="recordings-search">
+          Search
+        </label>
+        <Input
+          id="recordings-search"
+          value={draft}
+          placeholder="Search by title"
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <label className="sr-only" htmlFor="recordings-sort">
+          Sort
+        </label>
+        <Select
+          id="recordings-sort"
+          value={sort}
+          onChange={(event) => setSort(event.target.value as RecordingSort)}
+        >
+          <option value="createdAt">Date</option>
+          <option value="title">Title</option>
+          <option value="duration">Duration</option>
+          <option value="fileSize">Size</option>
+        </Select>
+        <label className="sr-only" htmlFor="recordings-direction">
+          Order
+        </label>
+        <Select
+          id="recordings-direction"
+          value={direction}
+          onChange={(event) => setDirection(event.target.value as SortDirection)}
+        >
+          <option value="desc">Descending</option>
+          <option value="asc">Ascending</option>
+        </Select>
       </div>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">Loading recordings…</p> : null}
 
       {!loading && !error && recordings.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border px-4 py-8 text-sm text-muted-foreground">
+        <div className="rounded-2xl border border-dashed border-border bg-card/60 px-5 py-10 text-sm text-muted-foreground">
           {search
             ? "No recordings match that search."
             : "No recordings yet. They will appear here after a recording is saved."}
@@ -94,7 +93,7 @@ export function RecordingsPage() {
       ) : null}
 
       {recordings.length > 0 ? (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
           {recordings.map((recording) => (
             <RecordingRow key={recording.id} recording={recording} />
           ))}

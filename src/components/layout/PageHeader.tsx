@@ -12,17 +12,17 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex items-end justify-between gap-6">
+    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="max-w-2xl">
-        <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
           {kicker}
         </p>
-        <h1 className="mt-2 text-3xl font-medium tracking-tight">{title}</h1>
+        <h1 className="mt-2 text-[2rem] leading-none font-medium tracking-tight">{title}</h1>
         {description ? (
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      {actions}
+      {actions ? <div className="shrink-0">{actions}</div> : null}
     </header>
   );
 }

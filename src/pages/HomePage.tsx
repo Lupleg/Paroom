@@ -22,7 +22,7 @@ export function HomePage() {
       <PageHeader
         kicker="Library"
         title="Record on this computer"
-        description="Paroom keeps the recording and the file on this machine. There is no account, no upload, and no connection required."
+        description="Paroom keeps the recording and the file on this machine. There is no account and no upload."
         actions={
           <Button size="lg" onClick={() => setPage("record")}>
             <span className="size-2 rounded-full bg-record" aria-hidden="true" />
@@ -32,7 +32,7 @@ export function HomePage() {
       />
 
       <form
-        className="flex max-w-md gap-2"
+        className="flex max-w-lg gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           setSearch(draft.trim());
@@ -58,7 +58,7 @@ export function HomePage() {
         <p className="text-sm text-muted-foreground">Loading library…</p>
       ) : null}
 
-      <section className="grid divide-y divide-border overflow-hidden rounded-xl border border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <section className="grid gap-3 sm:grid-cols-3">
         <Stat label="Recordings" value={dashboard ? String(dashboard.totalRecordings) : "—"} />
         <Stat
           label="Library size"
@@ -93,9 +93,12 @@ function Stat({
   truncate?: boolean;
 }) {
   return (
-    <div className="min-w-0 px-4 py-4">
+    <div className="min-w-0 rounded-2xl border border-border bg-card px-4 py-4 shadow-soft">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={truncate ? "mt-1 truncate text-sm" : "mt-1 text-2xl font-medium tabular-nums"} title={value}>
+      <div
+        className={truncate ? "mt-2 truncate text-sm" : "mt-2 text-2xl font-medium tracking-tight tabular-nums"}
+        title={value}
+      >
         {value}
       </div>
       {detail ? <div className="mt-1 text-xs text-muted-foreground">{detail}</div> : null}
@@ -115,14 +118,14 @@ function RecentList() {
 
   if (recent.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border px-4 py-8 text-sm text-muted-foreground">
+      <div className="rounded-2xl border border-dashed border-border bg-card/60 px-5 py-10 text-sm text-muted-foreground">
         No recordings yet. New recordings will be listed here after they are saved locally.
       </div>
     );
   }
 
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+    <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
       {recent.map((recording) => (
         <RecordingRow key={recording.id} recording={recording} />
       ))}
