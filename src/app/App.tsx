@@ -7,6 +7,7 @@ import { useAppData } from "@/hooks/use-app-data";
 import { useTheme } from "@/hooks/use-theme";
 import { AboutPage } from "@/pages/AboutPage";
 import { HomePage } from "@/pages/HomePage";
+import { LegalPage } from "@/pages/LegalPage";
 import { RecordPage } from "@/pages/RecordPage";
 import { RecordingsPage } from "@/pages/RecordingsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -88,6 +89,7 @@ export function App() {
           {page === "record" ? <RecordPage /> : null}
           {page === "settings" ? <SettingsPage /> : null}
           {page === "about" ? <AboutPage /> : null}
+          {page === "legal" ? <LegalPage /> : null}
         </div>
       </main>
     </div>

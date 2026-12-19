@@ -1,4 +1,4 @@
-import { Clapperboard, Film, House, Info, Settings } from "lucide-react";
+import { Clapperboard, Film, House, Info, Scale, Settings } from "lucide-react";
 
 import { Mark } from "@/components/layout/Mark";
 import { Button } from "@/components/ui/button";
@@ -60,8 +60,22 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="pb-5 text-xs leading-none text-muted-foreground">
-        {storageBytes === undefined ? "Library" : `${formatBytes(storageBytes)} saved`}
+      <div className="pb-5">
+        <button
+          type="button"
+          aria-current={page === "legal" ? "page" : undefined}
+          onClick={() => setPage("legal")}
+          className={cn(
+            "grid h-10 w-full grid-cols-[2rem_minmax(0,1fr)] items-center gap-3 rounded-xl px-0 text-left text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground",
+            page === "legal" && "bg-card font-medium text-foreground shadow-soft",
+          )}
+        >
+          <Scale className="size-4 justify-self-center" />
+          <span className="truncate leading-none">Legal</span>
+        </button>
+        <div className="mt-3 text-xs leading-none text-muted-foreground">
+          {storageBytes === undefined ? "Library" : `${formatBytes(storageBytes)} saved`}
+        </div>
       </div>
     </aside>
   );

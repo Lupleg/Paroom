@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type Page = "home" | "recordings" | "studios" | "record" | "settings" | "about";
+export type Page = "home" | "recordings" | "studios" | "record" | "settings" | "about" | "legal";
 
 interface UiState {
   page: Page;
