@@ -29,9 +29,12 @@ export function Sidebar() {
         </div>
       </div>
 
-      <Button className="mt-6 w-full" onClick={() => setPage("record")}>
-        <span className="size-2 shrink-0 rounded-full bg-record" aria-hidden="true" />
-        New recording
+      <Button
+        className="mt-6 grid h-10 w-full grid-cols-[2rem_minmax(0,1fr)] items-center gap-3 px-0 text-left"
+        onClick={() => setPage("record")}
+      >
+        <span className="size-2 justify-self-center rounded-full bg-record" aria-hidden="true" />
+        <span className="truncate leading-none">New recording</span>
       </Button>
 
       <nav className="mt-5 flex flex-1 flex-col gap-1" aria-label="Primary">
