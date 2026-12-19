@@ -43,6 +43,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Choose the next release version
+        if: github.ref == 'refs/heads/prods'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node scripts/release-version.mjs --next)
+          node scripts/release-version.mjs --write "$version"
+          echo "Release version ${version}"
+
       - name: Match the release tag to the application version
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -57,6 +67,7 @@ jobs:
       - name: Test
         shell: bash
         run: |
+          node scripts/release-version.mjs --self-test
           npm test
           cargo test --manifest-path src-tauri/Cargo.toml
 
@@ -122,6 +133,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Choose the next release version
+        if: github.ref == 'refs/heads/prods'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node scripts/release-version.mjs --next)
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+
       - name: Download the Windows installer
         uses: actions/download-artifact@v4
         with:
@@ -144,7 +163,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(jq -r .version src-tauri/tauri.conf.json)
+          version="${VERSION:-$(jq -r .version src-tauri/tauri.conf.json)}"
           tag="v${version}"
           windows="release/Paroom-Setup-${version}.exe"
           arm="release/Paroom-${version}-macos-arm64.dmg"
@@ -166,12 +185,12 @@ jobs:
           notes+="These builds are unsigned. On a Mac, open the DMG, drag Paroom to Applications, then right-click the app and choose Open the first time. On Windows, run the setup file and allow the installer if SmartScreen asks."$'\n'
 
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$windows" "$arm" "$intel" --clobber
-            gh release edit "$tag" --title "Paroom ${version}" --notes "$notes" --latest
-          else
-            gh release create "$tag" "$windows" "$arm" "$intel" \
-              --target "$GITHUB_SHA" \
-              --title "Paroom ${version}" \
-              --notes "$notes" \
-              --latest
+            echo "Release ${tag} already exists. A prods merge must publish a new version."
+            exit 1
           fi
+
+          gh release create "$tag" "$windows" "$arm" "$intel" \
+            --target "$GITHUB_SHA" \
+            --title "Paroom ${version}" \
+            --notes "$notes" \
+            --latest

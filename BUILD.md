@@ -75,7 +75,7 @@ GitHub Actions does the same split in [`.github/workflows/build.yml`](.github/wo
 
 Pull requests and pushes to `main` run the tests and upload those installers as workflow artifacts. They do not create a GitHub release.
 
-A merge or push to `prods` publishes a GitHub release only when the Windows installer and both Mac DMGs all finish. The release is tagged `v` plus the version in `src-tauri/tauri.conf.json`, for example `v0.1.0`. Users download `Paroom-Setup-<version>.exe` on Windows, `Paroom-<version>-macos-arm64.dmg` on Apple Silicon, or `Paroom-<version>-macos-x64.dmg` on an Intel Mac. A later push of the same version replaces those files. Bump the version before the next distinct release. A tag such as `v0.1.0` can also publish, and the tag must match that version. The installers are unsigned.
+A merge or push to `prods` publishes a GitHub release only when the Windows installer and both Mac DMGs all finish. The first release uses the version in `src-tauri/tauri.conf.json`. Each later `prods` merge raises the patch number, so `v0.1.0` is followed by `v0.1.1`, then `v0.1.2`. Users download `Paroom-Setup-<version>.exe` on Windows, `Paroom-<version>-macos-arm64.dmg` on Apple Silicon, or `Paroom-<version>-macos-x64.dmg` on an Intel Mac. A tag such as `v0.1.0` can also publish, and the tag must match the version in `src-tauri/tauri.conf.json`. The installers are unsigned.
 
 ## Where data is stored
 

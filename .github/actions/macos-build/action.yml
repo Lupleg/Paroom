@@ -36,6 +36,16 @@ runs:
       shell: bash
       run: npm ci
 
+    - name: Choose the next release version
+      if: github.ref == 'refs/heads/prods'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        version=$(node scripts/release-version.mjs --next)
+        node scripts/release-version.mjs --write "$version"
+        echo "Release version ${version}"
+
     - name: Match the release tag to the application version
       if: startsWith(github.ref, 'refs/tags/v')
       shell: bash
@@ -50,6 +60,7 @@ runs:
     - name: Test
       shell: bash
       run: |
+        node scripts/release-version.mjs --self-test
         npm test
         cargo test --manifest-path src-tauri/Cargo.toml
 
