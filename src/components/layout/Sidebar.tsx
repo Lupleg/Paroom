@@ -26,7 +26,7 @@ export function Sidebar() {
         <Mark className="size-8 shrink-0" />
         <div className="min-w-0">
           <div className="text-sm font-medium leading-none tracking-tight">Paroom</div>
-          <div className="mt-1 text-xs leading-none text-muted-foreground">Local recorder</div>
+          {/* <div className="mt-1 text-xs leading-none text-muted-foreground">Local recorder</div> */}
         </div>
       </div>
 
