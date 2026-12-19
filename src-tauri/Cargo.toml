@@ -2,7 +2,7 @@
 name = "paroom"
 version = "0.1.0"
 description = "Offline screen recording and video messaging"
-authors = ["Paroom"]
+authors = ["Lupleg Studios"]
 edition = "2024"
 rust-version = "1.94"
 
