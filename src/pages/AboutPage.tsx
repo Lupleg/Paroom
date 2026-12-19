@@ -28,12 +28,18 @@ export function AboutPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <header className="flex items-center gap-4">
-        <Mark className="size-14 shrink-0" />
-        <div className="min-w-0">
-          <h1 className="text-[2rem] leading-none font-medium tracking-tight">Paroom</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Version {version}</p>
+      <header>
+        <div className="flex items-center gap-4">
+          <Mark className="size-14 shrink-0" />
+          <div className="min-w-0">
+            <h1 className="text-[2rem] leading-none font-medium tracking-tight">Paroom</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Version {version}</p>
+          </div>
         </div>
+        <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+          Paroom is a local screen recorder. Capture the display, a selected area, or your camera,
+          and keep the recording on this computer.
+        </p>
       </header>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
