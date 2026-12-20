@@ -240,9 +240,9 @@ function Terms() {
         Capture, camera, and audio depend on this computer and the permissions you grant. If the
         system blocks screen, camera, or microphone access, Paroom cannot record that source.
       </LegalBlock>
-      <LegalBlock n={8} title="Features still in progress">
-        Studios is the editing area inside Paroom. Text, crop, cut, and audio tools are marked
-        coming soon and are not available until they are added.
+      <LegalBlock n={8} title="Studios editing">
+        Studios is the editing area inside Paroom. You can cut, crop, add text, and adjust audio,
+        then export a new MP4 while the original recording stays on this computer.
       </LegalBlock>
       <LegalBlock n={9} title="Updates">
         Lupleg Studios may update Paroom. An update can change recording, library, or settings
@@ -371,8 +371,8 @@ function Ownership() {
       </LegalBlock>
       <LegalBlock n={2} title="The product">
         Paroom is a local screen recorder. It can capture the display, a selected area, or the
-        camera, and it keeps the recording on this computer. Studios inside Paroom is a coming-soon
-        editing area and is part of the same product.
+        camera, and it keeps the recording on this computer. Studios inside Paroom edits those
+        recordings and is part of the same product.
       </LegalBlock>
       <LegalBlock n={3} title="Copyright">
         Copyright © 2026 Lupleg Studios. The Paroom name, the app mark, and the Paroom software

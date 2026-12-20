@@ -55,6 +55,9 @@ pub fn run() {
             commands::recording::open_area_selector,
             commands::recording::submit_area,
             commands::recording::cancel_area,
+            commands::studio::get_studio_status,
+            commands::studio::probe_studio_recording,
+            commands::studio::export_studio_edit,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Paroom");

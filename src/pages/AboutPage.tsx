@@ -14,7 +14,7 @@ import {
 
 import { Mark } from "@/components/layout/Mark";
 import { useSettingsStore } from "@/store/settings-store";
-import { useUiStore, type Page } from "@/store/ui-store";
+import { useUiStore } from "@/store/ui-store";
 import { cn } from "@/utils/cn";
 
 export function AboutPage() {

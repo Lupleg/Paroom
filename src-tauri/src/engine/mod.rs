@@ -1,5 +1,6 @@
 mod bubble;
 mod capture;
+pub mod edit;
 mod session;
 
 pub use bubble::{BUBBLE_SIZE, bubble_origin, logical_work_area};

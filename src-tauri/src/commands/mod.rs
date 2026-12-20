@@ -4,6 +4,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
 pub mod recording;
+pub mod studio;
 
 use crate::engine;
 use crate::errors::AppError;

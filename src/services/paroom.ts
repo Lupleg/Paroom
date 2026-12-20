@@ -4,6 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 
 import type { DashboardStats, Recording, RecordingSort, SortDirection } from "@/types/recording";
 import type { AppInfo, AppSettings, SettingKey } from "@/types/settings";
+import type { EditRequest, StudioMedia, StudioStatus } from "@/types/studio";
 
 export const DESKTOP_REQUIRED =
   "This view is running outside the Paroom desktop window, so the local library is unavailable.";
@@ -154,6 +155,18 @@ export function chooseArea(): Promise<AreaRect | null> {
 
 export function revealSaveLocation(): Promise<void> {
   return invoke("reveal_save_location");
+}
+
+export function getStudioStatus(): Promise<StudioStatus> {
+  return invoke("get_studio_status");
+}
+
+export function probeStudioRecording(id: string): Promise<StudioMedia> {
+  return invoke("probe_studio_recording", { id });
+}
+
+export function exportStudioEdit(request: EditRequest): Promise<Recording> {
+  return invoke("export_studio_edit", { request });
 }
 
 export async function chooseSaveFolder(): Promise<string | null> {

@@ -1,6 +1,6 @@
 # Building Paroom
 
-Paroom is a Tauri 2 application. The React interface is built with Vite. The recording catalog and settings live in SQLite, opened by SQLx from Rust. Phase 1 does not record video and does not yet bundle FFmpeg.
+Paroom is a Tauri 2 application. The React interface is built with Vite. The recording catalog and settings live in SQLite, opened by SQLx from Rust. Studios uses FFmpeg and ffprobe for cut, crop, text, and audio export. This build looks for those tools on the machine and does not yet bundle an FFmpeg runtime.
 
 Build Windows installers on Windows and macOS installers on macOS. Native capture dependencies are not expected to cross-compile.
 
@@ -11,6 +11,7 @@ Build Windows installers on Windows and macOS installers on macOS. Native captur
 - Node.js 22 or newer, with npm
 - Rust stable, installed with [rustup](https://rustup.rs)
 - Git
+- FFmpeg and ffprobe, for Studios editing. On macOS, `brew install ffmpeg`.
 
 Check the tools:
 
