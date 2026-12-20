@@ -21,13 +21,6 @@ const THEME_ICONS: Record<Theme, typeof Sun> = {
   dark: Moon,
 };
 
-const WEBCAM_CORNERS: Record<WebcamPosition, string> = {
-  "top-left": "top-1.5 left-1.5",
-  "top-right": "top-1.5 right-1.5",
-  "bottom-left": "bottom-1.5 left-1.5",
-  "bottom-right": "bottom-1.5 right-1.5",
-};
-
 export function SettingsPage() {
   const settings = useSettingsStore((state) => state.settings);
   const loading = useSettingsStore((state) => state.loading);
@@ -97,18 +90,12 @@ export function SettingsPage() {
           </SettingsGroup>
 
           <SettingsGroup title="Camera">
-            <div className="px-5 py-4">
-              <p className="text-sm font-medium" id="webcam-position-label">
-                Bubble position
-              </p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                Where your face sits on the recording.
-              </p>
+            <SettingRow label="Bubble position" htmlFor="webcam-position">
               <WebcamPositionPicker
                 value={settings.webcamPosition}
                 onChange={(value) => void save("webcam_position", value)}
               />
-            </div>
+            </SettingRow>
           </SettingsGroup>
 
           <SettingsGroup title="Devices">
@@ -274,9 +261,10 @@ function WebcamPositionPicker({
 }) {
   return (
     <div
+      id="webcam-position"
       role="radiogroup"
-      aria-labelledby="webcam-position-label"
-      className="mt-3 grid grid-cols-2 gap-2"
+      aria-label="Bubble position"
+      className="grid w-[17.5rem] grid-cols-2 gap-1 rounded-2xl bg-muted p-1"
     >
       {WEBCAM_OPTIONS.map((option) => {
         const selected = option.value === value;
@@ -288,27 +276,13 @@ function WebcamPositionPicker({
             aria-checked={selected}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-colors",
+              "h-9 rounded-xl px-3 text-xs font-medium transition-colors",
               selected
-                ? "border-foreground bg-foreground text-background"
-                : "border-border bg-background hover:bg-accent",
+                ? "bg-card text-foreground shadow-soft"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <span
-              className={cn(
-                "relative block h-14 w-full rounded-lg",
-                selected ? "bg-background/15" : "bg-muted",
-              )}
-            >
-              <span
-                className={cn(
-                  "absolute size-5 rounded-full",
-                  WEBCAM_CORNERS[option.value],
-                  selected ? "bg-background" : "bg-foreground/70",
-                )}
-              />
-            </span>
-            <span className="px-0.5 text-xs font-medium">{option.label}</span>
+            {option.label}
           </button>
         );
       })}
