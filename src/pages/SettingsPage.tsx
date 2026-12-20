@@ -22,10 +22,10 @@ const THEME_ICONS: Record<Theme, typeof Sun> = {
 };
 
 const WEBCAM_CORNERS: Record<WebcamPosition, string> = {
-  "top-left": "top-2 left-2",
-  "top-right": "top-2 right-2",
-  "bottom-left": "bottom-2 left-2",
-  "bottom-right": "bottom-2 right-2",
+  "top-left": "top-1.5 left-1.5",
+  "top-right": "top-1.5 right-1.5",
+  "bottom-left": "bottom-1.5 left-1.5",
+  "bottom-right": "bottom-1.5 right-1.5",
 };
 
 export function SettingsPage() {
@@ -97,13 +97,13 @@ export function SettingsPage() {
           </SettingsGroup>
 
           <SettingsGroup title="Camera">
-            <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">Bubble position</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Where your face sits on the recording.
-                </p>
-              </div>
+            <div className="px-5 py-4">
+              <p className="text-sm font-medium" id="webcam-position-label">
+                Bubble position
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Where your face sits on the recording.
+              </p>
               <WebcamPositionPicker
                 value={settings.webcamPosition}
                 onChange={(value) => void save("webcam_position", value)}
@@ -275,8 +275,8 @@ function WebcamPositionPicker({
   return (
     <div
       role="radiogroup"
-      aria-label="Bubble position"
-      className="relative h-[5.5rem] w-[8.75rem] shrink-0 rounded-xl border border-border bg-muted"
+      aria-labelledby="webcam-position-label"
+      className="mt-3 grid grid-cols-2 gap-2"
     >
       {WEBCAM_OPTIONS.map((option) => {
         const selected = option.value === value;
@@ -286,17 +286,30 @@ function WebcamPositionPicker({
             type="button"
             role="radio"
             aria-checked={selected}
-            aria-label={option.label}
-            title={option.label}
             onClick={() => onChange(option.value)}
             className={cn(
-              "absolute size-7 rounded-full border transition-colors",
-              WEBCAM_CORNERS[option.value],
+              "flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-colors",
               selected
-                ? "border-foreground bg-foreground"
-                : "border-border bg-card hover:border-foreground/40",
+                ? "border-foreground bg-foreground text-background"
+                : "border-border bg-background hover:bg-accent",
             )}
-          />
+          >
+            <span
+              className={cn(
+                "relative block h-14 w-full rounded-lg",
+                selected ? "bg-background/15" : "bg-muted",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute size-5 rounded-full",
+                  WEBCAM_CORNERS[option.value],
+                  selected ? "bg-background" : "bg-foreground/70",
+                )}
+              />
+            </span>
+            <span className="px-0.5 text-xs font-medium">{option.label}</span>
+          </button>
         );
       })}
     </div>
