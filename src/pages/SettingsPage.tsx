@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { Folder, FolderOpen, Monitor, Moon, Sun } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
 import { useSettingsStore } from "@/store/settings-store";
+import type { Theme, WebcamPosition } from "@/types/settings";
+import { cn } from "@/utils/cn";
 import {
   COUNTDOWN_OPTIONS,
   FRAME_RATE_OPTIONS,
@@ -13,6 +14,19 @@ import {
   THEME_OPTIONS,
   WEBCAM_OPTIONS,
 } from "@/utils/settings";
+
+const THEME_ICONS: Record<Theme, typeof Sun> = {
+  system: Monitor,
+  light: Sun,
+  dark: Moon,
+};
+
+const WEBCAM_CORNERS: Record<WebcamPosition, string> = {
+  "top-left": "top-2 left-2",
+  "top-right": "top-2 right-2",
+  "bottom-left": "bottom-2 left-2",
+  "bottom-right": "bottom-2 right-2",
+};
 
 export function SettingsPage() {
   const settings = useSettingsStore((state) => state.settings);
@@ -28,118 +42,186 @@ export function SettingsPage() {
       <PageHeader
         kicker="Preferences"
         title="Settings"
-        description="These choices are stored on this computer and apply the next time you record."
+        description="Saved on this computer. Changes apply the next time you record."
+        actions={
+          status && !error ? (
+            <p className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
+              {status}
+            </p>
+          ) : null
+        }
       />
 
-      <div className="flex min-h-5 items-center gap-3 text-sm">
-        {error ? <p className="text-destructive">{error}</p> : null}
-        {!error && status ? <p className="text-muted-foreground">{status}</p> : null}
-        {loading && !settings ? <p className="text-muted-foreground">Loading settings…</p> : null}
-      </div>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {loading && !settings ? <p className="text-sm text-muted-foreground">Loading settings…</p> : null}
 
       {settings ? (
-        <div className="flex max-w-2xl flex-col gap-4">
-          <Section title="Recording">
-            <SettingSelect
-              id="resolution"
-              label="Resolution"
-              value={settings.resolution}
-              options={RESOLUTION_OPTIONS}
-              onChange={(value) => void save("resolution", value)}
-            />
-            <SettingSelect
-              id="frame-rate"
-              label="Frame rate"
-              value={String(settings.frameRate)}
-              options={FRAME_RATE_OPTIONS}
-              onChange={(value) => void save("frame_rate", value)}
-            />
-            <SettingSelect
-              id="quality"
-              label="Video quality"
-              value={settings.videoQuality}
-              options={QUALITY_OPTIONS}
-              onChange={(value) => void save("video_quality", value)}
-            />
-            <SettingSelect
-              id="countdown"
-              label="Countdown"
-              value={String(settings.countdownSeconds)}
-              options={COUNTDOWN_OPTIONS}
-              onChange={(value) => void save("countdown_seconds", value)}
-            />
-          </Section>
+        <div className="flex max-w-3xl flex-col gap-7">
+          <SettingsGroup title="Recording">
+            <SettingRow label="Resolution" htmlFor="resolution">
+              <SegmentedControl
+                id="resolution"
+                label="Resolution"
+                value={settings.resolution}
+                options={RESOLUTION_OPTIONS}
+                onChange={(value) => void save("resolution", value)}
+              />
+            </SettingRow>
+            <SettingRow label="Frame rate" htmlFor="frame-rate">
+              <SegmentedControl
+                id="frame-rate"
+                label="Frame rate"
+                value={String(settings.frameRate)}
+                options={FRAME_RATE_OPTIONS}
+                onChange={(value) => void save("frame_rate", value)}
+              />
+            </SettingRow>
+            <SettingRow label="Video quality" htmlFor="quality">
+              <SegmentedControl
+                id="quality"
+                label="Video quality"
+                value={settings.videoQuality}
+                options={QUALITY_OPTIONS}
+                onChange={(value) => void save("video_quality", value)}
+              />
+            </SettingRow>
+            <SettingRow label="Countdown" htmlFor="countdown">
+              <SegmentedControl
+                id="countdown"
+                label="Countdown"
+                value={String(settings.countdownSeconds)}
+                options={COUNTDOWN_OPTIONS}
+                onChange={(value) => void save("countdown_seconds", value)}
+              />
+            </SettingRow>
+          </SettingsGroup>
 
-          <Section title="Webcam">
-            <SettingSelect
-              id="webcam-position"
-              label="Bubble position"
-              value={settings.webcamPosition}
-              options={WEBCAM_OPTIONS}
-              onChange={(value) => void save("webcam_position", value)}
-            />
-          </Section>
+          <SettingsGroup title="Camera">
+            <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Bubble position</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Where your face sits on the recording.
+                </p>
+              </div>
+              <WebcamPositionPicker
+                value={settings.webcamPosition}
+                onChange={(value) => void save("webcam_position", value)}
+              />
+            </div>
+          </SettingsGroup>
 
-          <Section title="Devices">
-            <Row label="Microphone" value="System default" />
-            <Row label="Camera" value="System default" />
-            <p className="px-1 text-sm leading-6 text-muted-foreground">
-              Device lists appear when microphone and camera detection is linked. The saved choice
-              is system default until then.
+          <SettingsGroup title="Devices">
+            <SettingRow label="Microphone">
+              <span className="text-sm text-muted-foreground">System default</span>
+            </SettingRow>
+            <SettingRow label="Camera">
+              <span className="text-sm text-muted-foreground">System default</span>
+            </SettingRow>
+            <p className="px-5 py-3 text-xs leading-5 text-muted-foreground">
+              Device lists appear when microphone and camera detection is linked.
             </p>
-          </Section>
+          </SettingsGroup>
 
-          <Section title="Storage">
-            <div className="flex flex-col gap-3">
-              <Label>Recordings folder</Label>
-              <p className="break-all rounded-xl bg-muted px-3 py-2 text-sm" title={settings.saveLocation}>
-                {settings.saveLocation}
-              </p>
+          <SettingsGroup title="Storage">
+            <div className="flex flex-col gap-3 px-5 py-4">
+              <p className="text-sm font-medium">Recordings folder</p>
+              <div className="flex min-w-0 items-center gap-3 rounded-xl bg-muted px-3 py-2.5">
+                <Folder className="size-4 shrink-0 text-muted-foreground" />
+                <p className="min-w-0 truncate text-sm" title={settings.saveLocation}>
+                  {settings.saveLocation}
+                </p>
+              </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={() => void chooseFolder()}>
+                <Button type="button" variant="outline" size="sm" onClick={() => void chooseFolder()}>
                   Change folder
                 </Button>
-                <Button type="button" variant="ghost" onClick={() => void revealFolder()}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => void revealFolder()}>
+                  <FolderOpen />
                   Show in folder
                 </Button>
               </div>
             </div>
-          </Section>
+          </SettingsGroup>
 
-          <Section title="Appearance">
-            <SettingSelect
-              id="theme"
-              label="Theme"
-              value={settings.theme}
-              options={THEME_OPTIONS}
-              onChange={(value) => void save("theme", value)}
-            />
-          </Section>
+          <SettingsGroup title="Appearance">
+            <div className="px-5 py-4">
+              <p className="text-sm font-medium" id="theme-label">
+                Theme
+              </p>
+              <div
+                className="mt-3 grid grid-cols-3 gap-2"
+                role="radiogroup"
+                aria-labelledby="theme-label"
+              >
+                {THEME_OPTIONS.map((option) => {
+                  const selected = settings.theme === option.value;
+                  const Icon = THEME_ICONS[option.value];
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => void save("theme", option.value)}
+                      className={cn(
+                        "flex flex-col items-center gap-2 rounded-xl border px-3 py-3 text-center transition-colors",
+                        selected
+                          ? "border-foreground bg-foreground text-background"
+                          : "border-border bg-background hover:bg-accent",
+                      )}
+                    >
+                      <Icon className="size-4" strokeWidth={1.75} />
+                      <span className="text-xs font-medium">{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </SettingsGroup>
         </div>
       ) : null}
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-      <h2 className="text-sm font-medium">{title}</h2>
-      <div className="mt-4 flex flex-col gap-4">{children}</div>
+    <section>
+      <h2 className="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+        {title}
+      </h2>
+      <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+        {children}
+      </div>
     </section>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function SettingRow({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="text-sm font-medium">{label}</div>
-      <div className="text-sm text-muted-foreground">{value}</div>
+    <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className="text-sm font-medium">
+          {label}
+        </label>
+      ) : (
+        <div className="text-sm font-medium">{label}</div>
+      )}
+      <div className="sm:shrink-0">{children}</div>
     </div>
   );
 }
 
-function SettingSelect({
+function SegmentedControl({
   id,
   label,
   value,
@@ -153,15 +235,70 @@ function SettingSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
-      <Label htmlFor={id}>{label}</Label>
-      <Select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
+    <div
+      id={id}
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex max-w-full flex-nowrap rounded-full bg-muted p-1"
+    >
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "h-8 rounded-full px-3 text-xs font-medium transition-colors",
+              selected
+                ? "bg-card text-foreground shadow-soft"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
             {option.label}
-          </option>
-        ))}
-      </Select>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function WebcamPositionPicker({
+  value,
+  onChange,
+}: {
+  value: WebcamPosition;
+  onChange: (value: WebcamPosition) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Bubble position"
+      className="relative h-[5.5rem] w-[8.75rem] shrink-0 rounded-xl border border-border bg-muted"
+    >
+      {WEBCAM_OPTIONS.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={option.label}
+            title={option.label}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "absolute size-7 rounded-full border transition-colors",
+              WEBCAM_CORNERS[option.value],
+              selected
+                ? "border-foreground bg-foreground"
+                : "border-border bg-card hover:border-foreground/40",
+            )}
+          />
+        );
+      })}
     </div>
   );
 }
