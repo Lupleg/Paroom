@@ -2,6 +2,7 @@ mod bubble;
 mod capture;
 pub mod edit;
 mod session;
+pub mod text_raster;
 
 pub use bubble::{BUBBLE_SIZE, bubble_origin, logical_work_area};
 pub use capture::{

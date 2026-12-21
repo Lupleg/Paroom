@@ -9,6 +9,7 @@ use crate::engine::edit::{
     EditRequest, MediaProbe, StudioStatus,
 };
 use crate::engine::joined_output;
+use crate::engine::text_raster::render_text_png;
 use crate::errors::AppError;
 use crate::storage::{self, AppState, NewRecording};
 
@@ -81,22 +82,41 @@ pub async fn export_studio_edit(
         move || {
             let probe = probe_media(&input)?;
             let prepared = prepare_edit(&request, &probe)?;
-            let font = if prepared.texts.is_empty() {
-                None
-            } else {
-                Some(find_font().ok_or_else(|| {
-                    AppError::Message("Paroom could not find a font for text overlays.".into())
-                })?)
-            };
-            let args = ffmpeg_args(
-                &input,
-                &output,
-                &prepared,
-                font.as_deref(),
-                crf_for_quality(&quality),
-            )?;
-            run_ffmpeg(&args)?;
-            probe_media(&output)
+            let overlay_dir = std::env::temp_dir().join(format!(
+                "paroom-studio-{}",
+                output
+                    .file_stem()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("edit")
+            ));
+            let exported = (|| {
+                let overlays = if prepared.texts.is_empty() {
+                    Vec::new()
+                } else {
+                    let font = find_font().ok_or_else(|| {
+                        AppError::Message("Paroom could not find a font for text overlays.".into())
+                    })?;
+                    std::fs::create_dir_all(&overlay_dir)?;
+                    let mut paths = Vec::new();
+                    for (index, text) in prepared.texts.iter().enumerate() {
+                        let path = overlay_dir.join(format!("text-{index}.png"));
+                        render_text_png(text, &font, &path)?;
+                        paths.push(path);
+                    }
+                    paths
+                };
+                let args = ffmpeg_args(
+                    &input,
+                    &output,
+                    &prepared,
+                    &overlays,
+                    crf_for_quality(&quality),
+                )?;
+                run_ffmpeg(&args)?;
+                probe_media(&output)
+            })();
+            let _ = std::fs::remove_dir_all(&overlay_dir);
+            exported
         }
     })
     .await

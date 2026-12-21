@@ -89,7 +89,9 @@ export function StudiosPage() {
         description="Cut, crop, add text, and adjust audio. Paroom saves a new MP4 and keeps the original recording."
       />
 
-      {status && !status.ready ? <p className="text-sm text-destructive">{status.detail}</p> : null}
+      {status && !status.ready && status.detail !== error ? (
+        <p className="text-sm text-destructive">{status.detail}</p>
+      ) : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {openError ? <p className="text-sm text-destructive">{openError}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">Loading recordings…</p> : null}
@@ -265,6 +267,7 @@ function StudioEditor({
       />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {previewError ? <p className="text-sm text-destructive">{previewError}</p> : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="overflow-hidden rounded-[1.4rem] border border-border bg-card shadow-soft">

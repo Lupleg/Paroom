@@ -245,34 +245,41 @@ pub fn ffmpeg_args(
     input: &Path,
     output: &Path,
     edit: &PreparedEdit,
-    font: Option<&Path>,
+    overlays: &[PathBuf],
     crf: u8,
 ) -> Result<Vec<String>, AppError> {
-    let mut args = vec![
-        "-y".into(),
-        "-i".into(),
-        input.to_string_lossy().into_owned(),
-        "-ss".into(),
-        ms_timestamp(edit.start_ms),
-        "-t".into(),
-        ms_timestamp(edit.duration_ms),
-    ];
+    if overlays.len() != edit.texts.len() {
+        return Err(AppError::Message(
+            "Each text overlay needs a rendered image.".into(),
+        ));
+    }
 
-    let mut filters = Vec::new();
-    if let Some((x, y, width, height)) = edit.crop {
-        filters.push(format!("crop={width}:{height}:{x}:{y}"));
+    let mut args = vec!["-y".into(), "-i".into(), input.to_string_lossy().into_owned()];
+    for overlay in overlays {
+        args.push("-loop".into());
+        args.push("1".into());
+        args.push("-i".into());
+        args.push(overlay.to_string_lossy().into_owned());
     }
-    if !edit.texts.is_empty() {
-        let font = font.ok_or_else(|| {
-            AppError::Message("Paroom could not find a font for text overlays.".into())
-        })?;
-        for overlay in &edit.texts {
-            filters.push(drawtext_filter(overlay, font));
+    args.push("-ss".into());
+    args.push(ms_timestamp(edit.start_ms));
+    args.push("-t".into());
+    args.push(ms_timestamp(edit.duration_ms));
+
+    if overlays.is_empty() {
+        if let Some((x, y, width, height)) = edit.crop {
+            args.push("-vf".into());
+            args.push(format!("crop={width}:{height}:{x}:{y}"));
         }
-    }
-    if !filters.is_empty() {
-        args.push("-vf".into());
-        args.push(filters.join(","));
+    } else {
+        args.push("-filter_complex".into());
+        args.push(overlay_graph(edit, overlays.len()));
+        args.push("-map".into());
+        args.push("[vout]".into());
+        if edit.has_audio && !edit.audio.muted {
+            args.push("-map".into());
+            args.push("0:a".into());
+        }
     }
 
     if edit.has_audio && !edit.audio.muted {
@@ -359,21 +366,6 @@ pub fn crf_for_quality(quality: &str) -> u8 {
     }
 }
 
-pub fn escape_drawtext(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for ch in text.chars() {
-        match ch {
-            '\\' => escaped.push_str("\\\\"),
-            ':' => escaped.push_str("\\:"),
-            '\'' => escaped.push_str("\\'"),
-            '%' => escaped.push_str("\\%"),
-            '\n' | '\r' => escaped.push(' '),
-            _ => escaped.push(ch),
-        }
-    }
-    escaped
-}
-
 fn prepare_text(
     overlay: &TextOverlay,
     clip_start: i64,
@@ -456,18 +448,30 @@ fn normalize_color(value: &str) -> Result<String, AppError> {
     ))
 }
 
-fn drawtext_filter(overlay: &PreparedText, font: &Path) -> String {
-    let font_path = escape_drawtext(&font.to_string_lossy());
-    format!(
-        "drawtext=fontfile='{font_path}':text='{}':x=(w*{})-(tw/2):y=(h*{})-(th/2):fontsize={}:fontcolor={}:borderw=2:bordercolor=black@0.55:enable='between(t,{:.3},{:.3})'",
-        escape_drawtext(&overlay.text),
-        overlay.x,
-        overlay.y,
-        overlay.font_size,
-        overlay.color,
-        overlay.start_ms as f64 / 1000.0,
-        overlay.end_ms as f64 / 1000.0
-    )
+fn overlay_graph(edit: &PreparedEdit, overlay_count: usize) -> String {
+    let mut graph = String::new();
+    let mut current = "0:v".to_string();
+    if let Some((x, y, width, height)) = edit.crop {
+        graph.push_str(&format!("[0:v]crop={width}:{height}:{x}:{y}[base];"));
+        current = "base".into();
+    }
+    for (index, overlay) in edit.texts.iter().enumerate() {
+        let next = if index + 1 == overlay_count {
+            "vout".to_string()
+        } else {
+            format!("v{index}")
+        };
+        graph.push_str(&format!(
+            "[{current}][{}:v]overlay=x=(W*{})-(w/2):y=(H*{})-(h/2):enable='between(t,{:.3},{:.3})':eof_action=repeat[{next}];",
+            index + 1,
+            overlay.x,
+            overlay.y,
+            overlay.start_ms as f64 / 1000.0,
+            overlay.end_ms as f64 / 1000.0
+        ));
+        current = next;
+    }
+    graph.trim_end_matches(';').to_string()
 }
 
 fn duration_ms_from_probe(root: &serde_json::Value, video: &serde_json::Value) -> i64 {
@@ -571,27 +575,29 @@ mod tests {
     }
 
     #[test]
-    fn ffmpeg_args_keep_paths_and_escape_text() {
+    fn ffmpeg_args_keep_paths_and_overlay_text() {
         let prepared = prepare_edit(&request(), &probe()).unwrap();
         let args = ffmpeg_args(
             Path::new("/Movies/Paroom/source file.mov"),
             Path::new("/Movies/Paroom/edit.mp4"),
             &prepared,
-            Some(Path::new("/System/Library/Fonts/Supplemental/Arial.ttf")),
+            &[PathBuf::from("/tmp/title overlay.png")],
             20,
         )
         .unwrap();
         assert!(args.windows(2).any(|pair| pair == ["-i", "/Movies/Paroom/source file.mov"]));
+        assert!(args.windows(2).any(|pair| pair == ["-i", "/tmp/title overlay.png"]));
         assert_eq!(args.last().map(String::as_str), Some("/Movies/Paroom/edit.mp4"));
         let filter = args
             .windows(2)
-            .find(|pair| pair[0] == "-vf")
+            .find(|pair| pair[0] == "-filter_complex")
             .map(|pair| pair[1].as_str())
             .unwrap();
         assert!(filter.contains("crop=960:540:192:108"));
-        assert!(filter.contains("Hello\\: studio"));
+        assert!(filter.contains("overlay=x=(W*0.5)-(w/2):y=(H*0.8)-(h/2)"));
         assert!(args.iter().any(|arg| arg == "libx264"));
         assert!(args.iter().any(|arg| arg.contains("volume=0.800")));
+        assert!(!args.iter().any(|arg| arg.contains("drawtext")));
     }
 
     #[test]
@@ -605,7 +611,7 @@ mod tests {
             Path::new("/tmp/in.mov"),
             Path::new("/tmp/out.mp4"),
             &prepared,
-            None,
+            &[],
             23,
         )
         .unwrap();
@@ -622,7 +628,77 @@ mod tests {
     }
 
     #[test]
-    fn drawtext_escapes_filter_characters() {
-        assert_eq!(escape_drawtext("A:B%'\\"), "A\\:B\\%\\'\\\\");
+    fn exports_cut_crop_text_and_audio_when_ffmpeg_is_available() {
+        if find_tool("ffmpeg").is_none() || find_tool("ffprobe").is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("paroom-studio-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("source.mp4");
+        let output = dir.join("edit.mp4");
+        let generated = std::process::Command::new(find_tool("ffmpeg").unwrap())
+            .args([
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=640x360:rate=30:duration=3",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=3",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-shortest",
+            ])
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert!(generated.status.success(), "could not create a test clip");
+
+        let probe = probe_media(&input).unwrap();
+        assert!(probe.has_audio);
+        let request = EditRequest {
+            recording_id: "rec-test".into(),
+            start_ms: 400,
+            end_ms: 2_200,
+            crop: Some(CropRect {
+                x: 0.1,
+                y: 0.1,
+                width: 0.8,
+                height: 0.8,
+            }),
+            texts: vec![TextOverlay {
+                text: "Studio: cut".into(),
+                x: 0.5,
+                y: 0.8,
+                font_size: 28,
+                color: "#ffffff".into(),
+                start_ms: 400,
+                end_ms: 2_200,
+            }],
+            audio: AudioEdit {
+                volume: 0.7,
+                muted: false,
+                fade_in_ms: 200,
+                fade_out_ms: 200,
+            },
+        };
+        let prepared = prepare_edit(&request, &probe).unwrap();
+        let font = find_font().expect("a system font is required for text overlays");
+        let overlay = dir.join("title.png");
+        crate::engine::text_raster::render_text_png(&prepared.texts[0], &font, &overlay).unwrap();
+        let args = ffmpeg_args(&input, &output, &prepared, &[overlay], 23).unwrap();
+        run_ffmpeg(&args).unwrap();
+        let exported = probe_media(&output).unwrap();
+        assert!(exported.duration_ms >= 1_500 && exported.duration_ms <= 2_200);
+        assert!(exported.width < probe.width);
+        assert!(exported.height < probe.height);
+        assert!(exported.has_audio);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
