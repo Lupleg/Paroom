@@ -157,7 +157,7 @@ export function StudiosPage() {
       <PageHeader
         kicker="Edit"
         title="Studios"
-        description="Pick a recording, preview the edit, then export a new MP4. The original stays in the library."
+        description="Pick a recording and export a new MP4. The original stays in the library."
       />
 
       {status && !status.ready && status.detail !== error ? (
