@@ -62,7 +62,12 @@ export function App() {
     <div className="flex h-full min-h-0 bg-background text-foreground">
       <Sidebar />
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-5xl flex-col px-8 py-8 lg:px-10">
+        <div
+          className={cn(
+            "mx-auto flex w-full flex-col px-8 py-8 lg:px-10",
+            page === "studios" ? "max-w-6xl" : "max-w-5xl",
+          )}
+        >
           {banner ? (
             <div
               className={cn(

@@ -5,15 +5,25 @@ export type Page = "home" | "recordings" | "studios" | "record" | "settings" | "
 interface UiState {
   page: Page;
   banner: { text: string; error: boolean } | null;
+  leaveGuard: (() => boolean) | null;
   setPage: (page: Page) => void;
   setBanner: (banner: { text: string; error: boolean } | null) => void;
+  setLeaveGuard: (guard: (() => boolean) | null) => void;
   clearBanner: () => void;
 }
 
-export const useUiStore = create<UiState>((set) => ({
+export const useUiStore = create<UiState>((set, get) => ({
   page: "home",
   banner: null,
-  setPage: (page) => set({ page }),
+  leaveGuard: null,
+  setPage: (page) => {
+    const state = get();
+    if (page !== state.page && state.leaveGuard && !state.leaveGuard()) {
+      return;
+    }
+    set({ page, leaveGuard: page === state.page ? state.leaveGuard : null });
+  },
   setBanner: (banner) => set({ banner }),
+  setLeaveGuard: (leaveGuard) => set({ leaveGuard }),
   clearBanner: () => set({ banner: null }),
 }));

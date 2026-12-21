@@ -21,6 +21,29 @@ export function normalizeCrop(crop: CropRect): CropRect {
   };
 }
 
+export function hasStudioEdits(input: {
+  startMs: number;
+  endMs: number;
+  durationMs: number;
+  crop: CropRect;
+  textCount: number;
+  volume: number;
+  muted: boolean;
+  fadeInMs: number;
+  fadeOutMs: number;
+}): boolean {
+  return (
+    input.startMs > 0 ||
+    input.endMs < input.durationMs ||
+    !isFullCrop(input.crop) ||
+    input.textCount > 0 ||
+    input.volume !== 1 ||
+    input.muted ||
+    input.fadeInMs > 0 ||
+    input.fadeOutMs > 0
+  );
+}
+
 export function formatClock(milliseconds: number): string {
   const total = Math.max(0, Math.floor(milliseconds / 1000));
   const minutes = Math.floor(total / 60);

@@ -105,6 +105,10 @@
   select {
     font: inherit;
   }
+
+  input[type="range"] {
+    accent-color: var(--foreground);
+  }
 }
 
 html.overlay-clear,
