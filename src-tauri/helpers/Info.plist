@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.paroom.desktop.transcribe</string>
+  <key>CFBundleName</key>
+  <string>Paroom Transcribe</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Paroom transcribes speech in a recording so you can edit captions on this computer.</string>
+</dict>
+</plist>

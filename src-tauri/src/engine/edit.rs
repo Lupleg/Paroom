@@ -25,6 +25,8 @@ pub struct MediaProbe {
     pub width: i64,
     pub height: i64,
     pub has_audio: bool,
+    pub has_video: bool,
+    pub fps: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -87,6 +89,9 @@ pub struct PreparedText {
     pub color: String,
     pub start_ms: i64,
     pub end_ms: i64,
+    pub shadow: bool,
+    pub background: bool,
+    pub background_color: String,
 }
 
 pub fn studio_status() -> StudioStatus {
@@ -94,7 +99,7 @@ pub fn studio_status() -> StudioStatus {
         Some(path) if find_tool("ffprobe").is_some() => StudioStatus {
             ready: true,
             ffmpeg_path: Some(path.to_string_lossy().into_owned()),
-            detail: "FFmpeg is ready for cut, crop, text, and audio edits.".into(),
+            detail: "FFmpeg is ready for timeline editing and export.".into(),
         },
         _ => StudioStatus {
             ready: false,
@@ -103,6 +108,31 @@ pub fn studio_status() -> StudioStatus {
                 .into(),
         },
     }
+}
+
+pub fn helper_path(name: &str) -> Option<PathBuf> {
+    let file_name = tool_file_name(name);
+    let mut candidates = Vec::new();
+    if let Ok(explicit) = std::env::var(format!("PAROOM_{}", name.replace('-', "_").to_ascii_uppercase())) {
+        candidates.push(PathBuf::from(explicit));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join(&file_name));
+            candidates.push(dir.join("helpers").join(&file_name));
+            candidates.push(
+                dir.join(format!("{name}.app"))
+                    .join("Contents/MacOS")
+                    .join(&file_name),
+            );
+        }
+    }
+    candidates.push(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("helpers/bin")
+            .join(&file_name),
+    );
+    candidates.into_iter().find(|path| path.is_file())
 }
 
 pub fn find_tool(name: &str) -> Option<PathBuf> {
@@ -164,10 +194,29 @@ pub fn parse_probe(bytes: &[u8]) -> Result<MediaProbe, AppError> {
     let video = streams.iter().find(|stream| {
         stream.get("codec_type").and_then(|item| item.as_str()) == Some("video")
     });
+    let has_audio = streams.iter().any(|stream| {
+        stream.get("codec_type").and_then(|item| item.as_str()) == Some("audio")
+    });
     let Some(video) = video else {
-        return Err(AppError::Message(
-            "That file does not contain a video stream.".into(),
-        ));
+        if !has_audio {
+            return Err(AppError::Message(
+                "That file does not contain audio or video.".into(),
+            ));
+        }
+        let duration_ms = duration_ms_from_probe(&value, &serde_json::Value::Null);
+        if duration_ms < MIN_CLIP_MS {
+            return Err(AppError::Message(
+                "That recording is too short to edit.".into(),
+            ));
+        }
+        return Ok(MediaProbe {
+            duration_ms,
+            width: 0,
+            height: 0,
+            has_audio: true,
+            has_video: false,
+            fps: 30.0,
+        });
     };
     let width = video
         .get("width")
@@ -188,15 +237,30 @@ pub fn parse_probe(bytes: &[u8]) -> Result<MediaProbe, AppError> {
             "That recording is too short to edit.".into(),
         ));
     }
-    let has_audio = streams.iter().any(|stream| {
-        stream.get("codec_type").and_then(|item| item.as_str()) == Some("audio")
-    });
     Ok(MediaProbe {
         duration_ms,
         width,
         height,
         has_audio,
+        has_video: true,
+        fps: fps_from_stream(video),
     })
+}
+
+fn fps_from_stream(video: &serde_json::Value) -> f64 {
+    let raw = video
+        .get("avg_frame_rate")
+        .or_else(|| video.get("r_frame_rate"))
+        .and_then(|item| item.as_str())
+        .unwrap_or("30/1");
+    let mut parts = raw.split('/');
+    let num = parts.next().and_then(|item| item.parse::<f64>().ok()).unwrap_or(30.0);
+    let den = parts.next().and_then(|item| item.parse::<f64>().ok()).unwrap_or(1.0);
+    if den == 0.0 {
+        30.0
+    } else {
+        (num / den).clamp(1.0, 120.0)
+    }
 }
 
 pub fn prepare_edit(request: &EditRequest, probe: &MediaProbe) -> Result<PreparedEdit, AppError> {
@@ -344,6 +408,23 @@ pub fn run_ffmpeg(args: &[String]) -> Result<(), AppError> {
 }
 
 pub fn find_font() -> Option<PathBuf> {
+    find_font_named(None)
+}
+
+pub fn find_font_named(family: Option<&str>) -> Option<PathBuf> {
+    if let Some(family) = family {
+        let needle = family.to_ascii_lowercase();
+        for path in list_font_files() {
+            let name = path
+                .file_stem()
+                .and_then(|item| item.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if name.contains(&needle) {
+                return Some(path);
+            }
+        }
+    }
     const CANDIDATES: &[&str] = &[
         "/System/Library/Fonts/Supplemental/Arial.ttf",
         "/Library/Fonts/Arial.ttf",
@@ -356,6 +437,53 @@ pub fn find_font() -> Option<PathBuf> {
         .iter()
         .map(PathBuf::from)
         .find(|path| path.is_file())
+        .or_else(|| list_font_files().into_iter().next())
+}
+
+pub fn list_fonts() -> Vec<String> {
+    let mut names: Vec<String> = list_font_files()
+        .into_iter()
+        .filter_map(|path| {
+            path.file_stem()
+                .and_then(|item| item.to_str())
+                .map(|item| item.to_string())
+        })
+        .collect();
+    names.sort();
+    names.dedup();
+    names.truncate(80);
+    names
+}
+
+fn list_font_files() -> Vec<PathBuf> {
+    let mut roots = vec![
+        PathBuf::from("/System/Library/Fonts"),
+        PathBuf::from("/System/Library/Fonts/Supplemental"),
+        PathBuf::from("/Library/Fonts"),
+        PathBuf::from("C:\\Windows\\Fonts"),
+        PathBuf::from("/usr/share/fonts/truetype"),
+    ];
+    if let Ok(home) = std::env::var("HOME") {
+        roots.push(PathBuf::from(home).join("Library/Fonts"));
+    }
+    let mut files = Vec::new();
+    for root in roots {
+        let Ok(entries) = std::fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let ext = path
+                .extension()
+                .and_then(|item| item.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if matches!(ext.as_str(), "ttf" | "otf") {
+                files.push(path);
+            }
+        }
+    }
+    files
 }
 
 pub fn crf_for_quality(quality: &str) -> u8 {
@@ -400,6 +528,9 @@ fn prepare_text(
         color: normalize_color(&overlay.color)?,
         start_ms: start_ms - clip_start,
         end_ms: end_ms - clip_start,
+        shadow: true,
+        background: false,
+        background_color: "#000000".into(),
     })
 }
 
@@ -515,6 +646,8 @@ mod tests {
             width: 1920,
             height: 1080,
             has_audio: true,
+            has_video: true,
+            fps: 30.0,
         }
     }
 
@@ -561,6 +694,7 @@ mod tests {
         assert_eq!(probe.height, 720);
         assert_eq!(probe.duration_ms, 4250);
         assert!(probe.has_audio);
+        assert!(probe.has_video);
     }
 
     #[test]

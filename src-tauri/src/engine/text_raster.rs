@@ -45,23 +45,34 @@ pub fn render_text_png(overlay: &PreparedText, font_path: &Path, output: &Path) 
     let height = (max_y - min_y + PAD * 2).max(1) as u32;
     let mut pixels = vec![0u8; (width * height * 4) as usize];
     let (red, green, blue) = parse_color(&overlay.color)?;
+    if overlay.background {
+        let (bg_r, bg_g, bg_b) = parse_color(&overlay.background_color).unwrap_or((0, 0, 0));
+        for pixel in pixels.chunks_exact_mut(4) {
+            pixel[0] = bg_r;
+            pixel[1] = bg_g;
+            pixel[2] = bg_b;
+            pixel[3] = 200;
+        }
+    }
 
-    for (glyph_x, glyph_y, glyph_w, glyph_h, bitmap) in &glyphs {
-        stamp(
-            &mut pixels,
-            width,
-            height,
-            glyph_x - min_x + PAD,
-            glyph_y - min_y + PAD,
-            *glyph_w,
-            *glyph_h,
-            bitmap,
-            0,
-            0,
-            0,
-            180,
-            OUTLINE,
-        );
+    if overlay.shadow {
+        for (glyph_x, glyph_y, glyph_w, glyph_h, bitmap) in &glyphs {
+            stamp(
+                &mut pixels,
+                width,
+                height,
+                glyph_x - min_x + PAD + 2,
+                glyph_y - min_y + PAD + 2,
+                *glyph_w,
+                *glyph_h,
+                bitmap,
+                0,
+                0,
+                0,
+                160,
+                OUTLINE,
+            );
+        }
     }
     for (glyph_x, glyph_y, glyph_w, glyph_h, bitmap) in &glyphs {
         stamp(
@@ -207,6 +218,9 @@ mod tests {
                 color: "#ffffff".into(),
                 start_ms: 0,
                 end_ms: 1_000,
+                shadow: true,
+                background: true,
+                background_color: "#000000".into(),
             },
             &font,
             &output,

@@ -241,8 +241,9 @@ function Terms() {
         system blocks screen, camera, or microphone access, Paroom cannot record that source.
       </LegalBlock>
       <LegalBlock n={8} title="Studios editing">
-        Studios is the editing area inside Paroom. You can cut, crop, add text, and adjust audio,
-        then export a new MP4 while the original recording stays on this computer.
+        Studios is the editing area inside Paroom. You can arrange clips on a multi-track timeline,
+        mix audio, add titles and captions, correct color, and export a new MP4 while the original
+        recording stays on this computer.
       </LegalBlock>
       <LegalBlock n={9} title="Updates">
         Lupleg Studios may update Paroom. An update can change recording, library, or settings

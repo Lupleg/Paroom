@@ -2,14 +2,15 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::Local;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
-use crate::engine::edit::{
-    crf_for_quality, ffmpeg_args, find_font, prepare_edit, probe_media, run_ffmpeg, studio_status,
-    EditRequest, MediaProbe, StudioStatus,
-};
+use crate::engine::captions::transcribe_media;
+use crate::engine::edit::{list_fonts, probe_media, studio_status, MediaProbe, StudioStatus};
+use crate::engine::export::export_project;
 use crate::engine::joined_output;
-use crate::engine::text_raster::render_text_png;
+use crate::engine::project::{default_project, validate_project, StudioProject};
+use crate::engine::proxy::ensure_proxy;
+use crate::engine::waveform::waveform_peaks;
 use crate::errors::AppError;
 use crate::storage::{self, AppState, NewRecording};
 
@@ -19,6 +20,15 @@ pub struct StudioMedia {
     pub recording: storage::Recording,
     pub probe: MediaProbe,
     pub file_path: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StudioSession {
+    pub media: StudioMedia,
+    pub project: StudioProject,
+    pub versions: Vec<storage::StudioVersion>,
+    pub fonts: Vec<String>,
 }
 
 #[tauri::command]
@@ -32,91 +42,135 @@ pub async fn probe_studio_recording(
     id: String,
 ) -> Result<StudioMedia, AppError> {
     let recording = load_recording(&db, &id).await?;
-    let path = PathBuf::from(&recording.file_path);
-    if !path.is_file() {
-        return Err(AppError::Message(
-            "The video file is no longer in the recordings folder.".into(),
-        ));
-    }
-    let probe = tauri::async_runtime::spawn_blocking({
-        let path = path.clone();
-        move || probe_media(&path)
-    })
-    .await
-    .map_err(|error| AppError::Message(error.to_string()))??;
-    Ok(StudioMedia {
-        file_path: recording.file_path.clone(),
-        recording,
-        probe,
+    probe_recording(recording).await
+}
+
+#[tauri::command]
+pub async fn open_studio_session(
+    db: State<'_, AppState>,
+    id: String,
+) -> Result<StudioSession, AppError> {
+    let media = probe_recording(load_recording(&db, &id).await?).await?;
+    let project = match storage::load_project(&db.db, &id).await? {
+        Some(project) => project,
+        None => default_project(
+            &media.recording.id,
+            &media.recording.title,
+            &media.file_path,
+            &media.probe,
+        ),
+    };
+    let versions = storage::list_versions(&db.db, &id).await?;
+    Ok(StudioSession {
+        media,
+        project,
+        versions,
+        fonts: list_fonts(),
     })
 }
 
 #[tauri::command]
-pub async fn export_studio_edit(
+pub async fn save_studio_project(
     db: State<'_, AppState>,
-    request: EditRequest,
+    project: StudioProject,
+    version: Option<bool>,
+) -> Result<Vec<storage::StudioVersion>, AppError> {
+    validate_project(&project)?;
+    storage::save_project(&db.db, &project, version.unwrap_or(false)).await?;
+    storage::list_versions(&db.db, &project.recording_id).await
+}
+
+#[tauri::command]
+pub async fn restore_studio_version(
+    db: State<'_, AppState>,
+    recording_id: String,
+    version_id: i64,
+) -> Result<StudioProject, AppError> {
+    if !storage::valid_recording_id(&recording_id) {
+        return Err(AppError::InvalidInput("unknown recording".into()));
+    }
+    storage::load_version(&db.db, &recording_id, version_id).await
+}
+
+#[tauri::command]
+pub async fn probe_studio_path(path: String) -> Result<MediaProbe, AppError> {
+    let path = allowed_media_path(&path)?;
+    tauri::async_runtime::spawn_blocking(move || probe_media(&path))
+        .await
+        .map_err(|error| AppError::Message(error.to_string()))?
+}
+
+#[tauri::command]
+pub async fn studio_waveform(path: String) -> Result<Vec<f32>, AppError> {
+    let path = allowed_media_path(&path)?;
+    tauri::async_runtime::spawn_blocking(move || waveform_peaks(&path, 480))
+        .await
+        .map_err(|error| AppError::Message(error.to_string()))?
+}
+
+#[tauri::command]
+pub async fn studio_proxy(app: AppHandle, path: String) -> Result<String, AppError> {
+    let source = allowed_media_path(&path)?;
+    let cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| AppError::Message(error.to_string()))?
+        .join("proxies");
+    let proxy = tauri::async_runtime::spawn_blocking(move || ensure_proxy(&source, &cache))
+        .await
+        .map_err(|error| AppError::Message(error.to_string()))??;
+    Ok(proxy.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub async fn studio_captions(app: AppHandle, path: String) -> Result<Vec<crate::engine::project::Caption>, AppError> {
+    let source = allowed_media_path(&path)?;
+    let work = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| AppError::Message(error.to_string()))?
+        .join("captions");
+    tauri::async_runtime::spawn_blocking(move || transcribe_media(&source, &work))
+        .await
+        .map_err(|error| AppError::Message(error.to_string()))?
+}
+
+#[tauri::command]
+pub async fn export_studio_project(
+    db: State<'_, AppState>,
+    project: StudioProject,
 ) -> Result<storage::Recording, AppError> {
     if !studio_status().ready {
         return Err(AppError::Message(
             "FFmpeg is required to edit recordings. Install FFmpeg, then reopen Paroom.".into(),
         ));
     }
-    let source = load_recording(&db, &request.recording_id).await?;
-    let input = PathBuf::from(&source.file_path);
-    if !input.is_file() {
-        return Err(AppError::Message(
-            "The video file is no longer in the recordings folder.".into(),
-        ));
-    }
+    validate_project(&project)?;
+    let source = load_recording(&db, &project.recording_id).await?;
+    storage::save_project(&db.db, &project, true).await?;
 
     let settings = storage::load_settings(&db.db).await?;
     let directory = PathBuf::from(&settings.save_location);
     std::fs::create_dir_all(&directory)?;
     let stamp = Local::now().format("%Y-%m-%d-%H%M%S").to_string();
     let output = joined_output(&directory, &format!("{stamp}-edit"), "mp4");
-    let quality = settings.video_quality.clone();
+    let work = std::env::temp_dir().join(format!(
+        "paroom-studio-{}",
+        output
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .unwrap_or("edit")
+    ));
 
     let exported = tauri::async_runtime::spawn_blocking({
-        let input = input.clone();
         let output = output.clone();
+        let work = work.clone();
+        let project = project.clone();
         move || {
-            let probe = probe_media(&input)?;
-            let prepared = prepare_edit(&request, &probe)?;
-            let overlay_dir = std::env::temp_dir().join(format!(
-                "paroom-studio-{}",
-                output
-                    .file_stem()
-                    .and_then(|name| name.to_str())
-                    .unwrap_or("edit")
-            ));
-            let exported = (|| {
-                let overlays = if prepared.texts.is_empty() {
-                    Vec::new()
-                } else {
-                    let font = find_font().ok_or_else(|| {
-                        AppError::Message("Paroom could not find a font for text overlays.".into())
-                    })?;
-                    std::fs::create_dir_all(&overlay_dir)?;
-                    let mut paths = Vec::new();
-                    for (index, text) in prepared.texts.iter().enumerate() {
-                        let path = overlay_dir.join(format!("text-{index}.png"));
-                        render_text_png(text, &font, &path)?;
-                        paths.push(path);
-                    }
-                    paths
-                };
-                let args = ffmpeg_args(
-                    &input,
-                    &output,
-                    &prepared,
-                    &overlays,
-                    crf_for_quality(&quality),
-                )?;
-                run_ffmpeg(&args)?;
-                probe_media(&output)
-            })();
-            let _ = std::fs::remove_dir_all(&overlay_dir);
-            exported
+            let result = export_project(&project, &output, &work);
+            let _ = std::fs::remove_dir_all(&work);
+            result?;
+            probe_media(&output)
         }
     })
     .await
@@ -147,7 +201,7 @@ pub async fn export_studio_edit(
             duration_ms: probe.duration_ms,
             file_size: i64::try_from(size).unwrap_or(i64::MAX),
             resolution: format!("{}x{}", probe.width, probe.height),
-            frame_rate: source.frame_rate.unwrap_or(30),
+            frame_rate: project.export.fps,
             microphone_name: if probe.has_audio {
                 Some("Edited audio".into())
             } else {
@@ -160,6 +214,26 @@ pub async fn export_studio_edit(
     .await
 }
 
+async fn probe_recording(recording: storage::Recording) -> Result<StudioMedia, AppError> {
+    let path = PathBuf::from(&recording.file_path);
+    if !path.is_file() {
+        return Err(AppError::Message(
+            "The video file is no longer in the recordings folder.".into(),
+        ));
+    }
+    let probe = tauri::async_runtime::spawn_blocking({
+        let path = path.clone();
+        move || probe_media(&path)
+    })
+    .await
+    .map_err(|error| AppError::Message(error.to_string()))??;
+    Ok(StudioMedia {
+        file_path: recording.file_path.clone(),
+        recording,
+        probe,
+    })
+}
+
 async fn load_recording(db: &AppState, id: &str) -> Result<storage::Recording, AppError> {
     if !storage::valid_recording_id(id) {
         return Err(AppError::InvalidInput("unknown recording".into()));
@@ -167,6 +241,27 @@ async fn load_recording(db: &AppState, id: &str) -> Result<storage::Recording, A
     storage::recording(&db.db, id)
         .await?
         .ok_or_else(|| AppError::InvalidInput("That recording is not in the library.".into()))
+}
+
+fn allowed_media_path(path: &str) -> Result<PathBuf, AppError> {
+    let path = PathBuf::from(path);
+    if !path.is_file() {
+        return Err(AppError::InvalidInput("That media file is missing.".into()));
+    }
+    let ext = path
+        .extension()
+        .and_then(|item| item.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !matches!(
+        ext.as_str(),
+        "mp4" | "mov" | "m4v" | "webm" | "mkv" | "wav" | "mp3" | "aac" | "m4a" | "aiff"
+    ) {
+        return Err(AppError::InvalidInput(
+            "Studios can open common video and audio files only.".into(),
+        ));
+    }
+    Ok(path)
 }
 
 fn new_id() -> String {

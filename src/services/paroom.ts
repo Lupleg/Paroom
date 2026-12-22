@@ -4,7 +4,15 @@ import { open } from "@tauri-apps/plugin-dialog";
 
 import type { DashboardStats, Recording, RecordingSort, SortDirection } from "@/types/recording";
 import type { AppInfo, AppSettings, SettingKey } from "@/types/settings";
-import type { EditRequest, StudioMedia, StudioStatus } from "@/types/studio";
+import type {
+  Caption,
+  MediaProbe,
+  StudioMedia,
+  StudioProject,
+  StudioSession,
+  StudioStatus,
+  StudioVersion,
+} from "@/types/studio";
 
 export const DESKTOP_REQUIRED =
   "This view is running outside the Paroom desktop window, so the local library is unavailable.";
@@ -165,8 +173,65 @@ export function probeStudioRecording(id: string): Promise<StudioMedia> {
   return invoke("probe_studio_recording", { id });
 }
 
-export function exportStudioEdit(request: EditRequest): Promise<Recording> {
-  return invoke("export_studio_edit", { request });
+export function openStudioSession(id: string): Promise<StudioSession> {
+  return invoke("open_studio_session", { id });
+}
+
+export function saveStudioProject(
+  project: StudioProject,
+  version = false,
+): Promise<StudioVersion[]> {
+  return invoke("save_studio_project", { project, version });
+}
+
+export function restoreStudioVersion(
+  recordingId: string,
+  versionId: number,
+): Promise<StudioProject> {
+  return invoke("restore_studio_version", { recordingId, versionId });
+}
+
+export function probeStudioPath(path: string): Promise<MediaProbe> {
+  return invoke("probe_studio_path", { path });
+}
+
+export function studioWaveform(path: string): Promise<number[]> {
+  return invoke("studio_waveform", { path });
+}
+
+export function studioProxy(path: string): Promise<string> {
+  return invoke("studio_proxy", { path });
+}
+
+export function studioCaptions(path: string): Promise<Caption[]> {
+  return invoke("studio_captions", { path });
+}
+
+export function exportStudioProject(project: StudioProject): Promise<Recording> {
+  return invoke("export_studio_project", { project });
+}
+
+export async function chooseMediaFile(): Promise<string | null> {
+  const selected = await open({
+    multiple: false,
+    title: "Add media to the timeline",
+    filters: [
+      {
+        name: "Media",
+        extensions: ["mp4", "mov", "m4v", "webm", "mkv", "wav", "mp3", "aac", "m4a"],
+      },
+    ],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function chooseLutFile(): Promise<string | null> {
+  const selected = await open({
+    multiple: false,
+    title: "Choose a LUT",
+    filters: [{ name: "LUT", extensions: ["cube"] }],
+  });
+  return typeof selected === "string" ? selected : null;
 }
 
 export async function chooseSaveFolder(): Promise<string | null> {

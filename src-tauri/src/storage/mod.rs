@@ -1,8 +1,10 @@
 mod db;
+pub mod projects;
 mod recordings;
 mod settings;
 
 pub use db::{AppState, connect, migrate};
+pub use projects::{StudioVersion, list_versions, load_project, load_version, save_project};
 pub use recordings::{
     DashboardStats, NewRecording, Recording, dashboard_stats, delete_recording, insert_recording,
     list_recordings, parse_direction, parse_sort, recording, recording_path, valid_recording_id,

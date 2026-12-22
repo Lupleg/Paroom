@@ -6,6 +6,8 @@
   <string>Paroom shows your camera in a circular window while you record the screen.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Paroom records your microphone together with the screen.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Paroom transcribes speech in a recording so you can edit captions on this computer.</string>
   <key>NSScreenCaptureUsageDescription</key>
   <string>Paroom records your screen.</string>
 </dict>

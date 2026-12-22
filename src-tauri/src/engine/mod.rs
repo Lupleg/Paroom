@@ -1,8 +1,15 @@
 mod bubble;
+pub mod captions;
 mod capture;
 pub mod edit;
+pub mod export;
+pub mod lut;
+pub mod project;
+pub mod proxy;
+pub mod segment;
 mod session;
 pub mod text_raster;
+pub mod waveform;
 
 pub use bubble::{BUBBLE_SIZE, bubble_origin, logical_work_area};
 pub use capture::{

@@ -16,7 +16,7 @@ This repository is in active development. Phase 1 is the desktop foundation: a T
 
 - Screen, window, region, camera, and microphone capture.
 - Pause and resume, the floating toolbar, and a bundled FFmpeg runtime.
-- Studios can cut, crop, add text, and adjust audio when FFmpeg and ffprobe are available on this computer.
+- Studios can edit a multi-track timeline, mix audio, add titles and captions, correct color, and export MP4 when FFmpeg and ffprobe are available on this computer.
 - Signed installers. GitHub Actions builds an unsigned Windows NSIS installer and unsigned macOS DMGs on native runners. Signing and notarization come later.
 
 Do not treat the Start recording button as a working recorder. It opens the capture status page. The button on that page stays disabled until the native engine is linked.
