@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Clapperboard, Search } from "lucide-react";
+import { Clapperboard, Pencil, Search, Upload } from "lucide-react";
 
 import { StudioEditor } from "@/components/editor/StudioEditor";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -186,8 +186,15 @@ export function StudiosPage() {
         title="Studios"
         description="Open a recording or import a video. Export writes a new MP4 and keeps the original."
         actions={
-          <Button type="button" onClick={() => void importVideo()} disabled={opening || !ready}>
-            Import video
+          <Button
+            type="button"
+            size="icon"
+            onClick={() => void importVideo()}
+            disabled={opening || !ready}
+            aria-label="Import video"
+            title="Import video"
+          >
+            <Upload />
           </Button>
         }
       />
@@ -268,8 +275,15 @@ export function StudiosPage() {
                 <span className="size-2 rounded-full bg-record" aria-hidden="true" />
                 Record
               </Button>
-              <Button type="button" variant="outline" onClick={() => void importVideo()}>
-                Import video
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => void importVideo()}
+                aria-label="Import video"
+                title="Import video"
+              >
+                <Upload />
               </Button>
             </div>
           )}
@@ -308,11 +322,14 @@ export function StudiosPage() {
               </span>
               <Button
                 type="button"
-                size="sm"
+                size="icon"
+                className="size-9"
                 disabled={opening || !ready}
                 onClick={() => void openRecording(recording)}
+                aria-label={`Edit ${recording.title}`}
+                title="Edit"
               >
-                Edit
+                <Pencil />
               </Button>
             </li>
           ))}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Clapperboard, Play, Trash2 } from "lucide-react";
+import { Pencil, Play, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { deleteRecording, errorMessage, openRecording } from "@/services/paroom";
@@ -107,14 +107,16 @@ export function RecordingRow({ recording }: { recording: Recording }) {
         <Button
           type="button"
           variant="outline"
-          size="sm"
+          size="icon"
+          className="size-9"
+          aria-label={`Edit ${recording.title}`}
+          title="Edit"
           onClick={() => {
             setStudioRecordingId(recording.id);
             setPage("studios");
           }}
         >
-          <Clapperboard />
-          Edit
+          <Pencil />
         </Button>
         <Button
           type="button"

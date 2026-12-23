@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Upload } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RecordingRow } from "@/components/library/RecordingRow";
@@ -74,8 +75,15 @@ export function RecordingsPage() {
         title="Recordings"
         description="Open a recording, edit it in Studios, import a video, or delete it from this computer."
         actions={
-          <Button type="button" onClick={() => void importVideo()} disabled={importing}>
-            {importing ? "Importing…" : "Import video"}
+          <Button
+            type="button"
+            size="icon"
+            onClick={() => void importVideo()}
+            disabled={importing}
+            aria-label={importing ? "Importing video" : "Import video"}
+            title={importing ? "Importing video" : "Import video"}
+          >
+            <Upload />
           </Button>
         }
       />

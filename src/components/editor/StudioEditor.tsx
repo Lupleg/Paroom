@@ -1,25 +1,33 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   ArrowLeft,
   Captions,
+  Diamond,
   Download,
+  Film,
   Gauge,
+  Layers,
   MousePointer2,
+  MonitorPlay,
+  Music,
   Palette,
   Pause,
   Play,
   Plus,
+  Save,
   Scissors,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
+  SplitSquareHorizontal,
   Trash2,
   Type,
+  Upload,
   Volume2,
 } from "lucide-react";
 
 import { Waveform } from "@/components/editor/Waveform";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import {
@@ -67,8 +75,40 @@ const TOOLS: Array<{ id: StudioTool; label: string; icon: typeof MousePointer2 }
   { id: "audio", label: "Audio", icon: Volume2 },
   { id: "color", label: "Color", icon: Palette },
   { id: "speed", label: "Speed", icon: Gauge },
-  { id: "export", label: "Export", icon: Download },
+  { id: "export", label: "Export settings", icon: SlidersHorizontal },
 ];
+
+function IconAction({
+  label,
+  onClick,
+  disabled,
+  active,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "inline-flex size-8 items-center justify-center rounded-lg transition-colors disabled:opacity-40",
+        active
+          ? "bg-primary text-primary-foreground"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function StudioEditor({
   session,
@@ -349,6 +389,7 @@ export function StudioEditor({
       setStatus(`Added ${captions.length} captions.`);
     } catch (reason) {
       setError(errorMessage(reason));
+      setStatus("Autosave is on.");
     }
   }
 
@@ -375,20 +416,18 @@ export function StudioEditor({
 
   return (
     <div className="dark flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-3">
-        <Button variant="ghost" size="sm" onClick={onBack} disabled={exporting}>
-          <ArrowLeft />
-          Library
-        </Button>
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
+        <IconAction label="Back to library" onClick={onBack} disabled={exporting}>
+          <ArrowLeft className="size-4" />
+        </IconAction>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-sm font-medium tracking-tight">{project.title}</h1>
           <p className="truncate text-[11px] text-muted-foreground">
             {saving ? "Saving…" : status}
           </p>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
+        <IconAction
+          label="Save version"
           onClick={() =>
             void saveStudioProject(project, true).then((next) => {
               setVersions(next);
@@ -396,11 +435,18 @@ export function StudioEditor({
             })
           }
         >
-          Save
-        </Button>
-        <Button size="sm" onClick={() => void exportEdit()} disabled={exporting || !ffmpegReady}>
-          {exporting ? "Exporting…" : "Export"}
-        </Button>
+          <Save className="size-4" />
+        </IconAction>
+        <button
+          type="button"
+          title={exporting ? "Exporting" : "Export MP4"}
+          aria-label={exporting ? "Exporting" : "Export MP4"}
+          disabled={exporting || !ffmpegReady}
+          onClick={() => void exportEdit()}
+          className="inline-flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground disabled:opacity-40"
+        >
+          <Download className="size-4" />
+        </button>
       </header>
 
       {error || previewError ? (
@@ -413,33 +459,22 @@ export function StudioEditor({
         {TOOLS.map((item) => {
           const Icon = item.icon;
           return (
-            <button
+            <IconAction
               key={item.id}
-              type="button"
+              label={item.label}
+              active={tool === item.id}
               onClick={() => setTool(item.id)}
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors",
-                tool === item.id
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
             >
-              <Icon className="size-3.5" />
-              {item.label}
-            </button>
+              <Icon className="size-4" />
+            </IconAction>
           );
         })}
         <span className="mx-1 h-4 w-px bg-border" />
-        <button
-          type="button"
-          onClick={razorAtPlayhead}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <Scissors className="size-3.5" />
-          Split
-        </button>
-        <button
-          type="button"
+        <IconAction label="Split clip" onClick={razorAtPlayhead}>
+          <SplitSquareHorizontal className="size-4" />
+        </IconAction>
+        <IconAction
+          label="Ripple delete"
           disabled={!selectedClipId}
           onClick={() => {
             if (selectedClipId) {
@@ -447,27 +482,15 @@ export function StudioEditor({
               setSelectedClipId(null);
             }
           }}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
         >
-          <Trash2 className="size-3.5" />
-          Delete
-        </button>
-        <button
-          type="button"
-          onClick={addTitle}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <Type className="size-3.5" />
-          Title
-        </button>
-        <button
-          type="button"
-          onClick={() => void generateCaptions()}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <Captions className="size-3.5" />
-          Captions
-        </button>
+          <Trash2 className="size-4" />
+        </IconAction>
+        <IconAction label="Add title" onClick={addTitle}>
+          <Type className="size-4" />
+        </IconAction>
+        <IconAction label="Auto-captions" onClick={() => void generateCaptions()}>
+          <Captions className="size-4" />
+        </IconAction>
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-[13.5rem_minmax(0,1fr)_16.5rem] overflow-hidden">
@@ -479,6 +502,7 @@ export function StudioEditor({
               onClick={() => void addExternalMedia("v1")}
               className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label="Import media"
+              title="Import media"
             >
               <Plus className="size-3.5" />
             </button>
@@ -491,27 +515,15 @@ export function StudioEditor({
                   {formatClock(recording.duration)}
                 </p>
                 <div className="mt-1.5 flex gap-1">
-                  <button
-                    type="button"
-                    className="rounded-md bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
-                    onClick={() => void addLibraryClip(recording, "v1")}
-                  >
-                    Video
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-md bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
-                    onClick={() => void addLibraryClip(recording, "v2")}
-                  >
-                    B-roll
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-md bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
-                    onClick={() => void addLibraryClip(recording, "a2")}
-                  >
-                    Music
-                  </button>
+                  <IconAction label="Add as video" onClick={() => void addLibraryClip(recording, "v1")}>
+                    <Film className="size-3.5" />
+                  </IconAction>
+                  <IconAction label="Add as B-roll" onClick={() => void addLibraryClip(recording, "v2")}>
+                    <Layers className="size-3.5" />
+                  </IconAction>
+                  <IconAction label="Add as music" onClick={() => void addLibraryClip(recording, "a2")}>
+                    <Music className="size-3.5" />
+                  </IconAction>
                 </div>
               </li>
             ))}
@@ -625,6 +637,7 @@ export function StudioEditor({
               className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={() => setPlayheadMs(0)}
               aria-label="Go to start"
+              title="Go to start"
             >
               <SkipBack className="size-3.5" />
             </button>
@@ -633,6 +646,7 @@ export function StudioEditor({
               className="inline-flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground"
               onClick={() => setPlaying((value) => !value)}
               aria-label={playing ? "Pause" : "Play"}
+              title={playing ? "Pause" : "Play"}
             >
               {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
             </button>
@@ -641,18 +655,20 @@ export function StudioEditor({
               className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={() => setPlayheadMs((current) => clamp(current + frameMs, 0, durationMs))}
               aria-label="Next frame"
+              title="Next frame"
             >
               <SkipForward className="size-3.5" />
             </button>
             <span className="ml-2 text-xs tabular-nums text-muted-foreground">
               {formatClock(playheadMs)} / {formatClock(durationMs)}
             </span>
-            <label className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
-              Proxy
+            <label className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground" title="Proxy preview">
+              <MonitorPlay className="size-3.5" />
               <input
                 type="checkbox"
                 checked={project.useProxy}
                 onChange={(event) => update({ ...project, useProxy: event.target.checked })}
+                aria-label="Proxy preview"
               />
             </label>
           </div>
@@ -737,18 +753,9 @@ function Timeline({
     <div className="shrink-0 bg-card px-3 py-2">
       <div className="mb-1 grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2">
         <span />
-        <div className="relative h-4 text-[10px] tabular-nums text-muted-foreground">
+        <div className="flex h-4 items-center justify-between text-[10px] tabular-nums text-muted-foreground">
           {[0, 0.25, 0.5, 0.75, 1].map((mark) => (
-            <span
-              key={mark}
-              className={cn(
-                "absolute",
-                mark === 0 ? "left-0" : mark === 1 ? "right-0" : "-translate-x-1/2",
-              )}
-              style={mark === 0 || mark === 1 ? undefined : { left: `${mark * 100}%` }}
-            >
-              {formatClock(durationMs * mark)}
-            </span>
+            <span key={mark}>{formatClock(durationMs * mark)}</span>
           ))}
         </div>
       </div>
@@ -783,7 +790,7 @@ function Timeline({
                         "absolute top-0.5 bottom-0.5 overflow-hidden rounded-sm px-1.5 text-left text-[10px]",
                         selectedClipId === clip.id
                           ? "bg-primary text-primary-foreground"
-                          : "bg-secondary text-secondary-foreground",
+                          : "bg-foreground/25 text-foreground ring-1 ring-border",
                       )}
                       style={{ left: `${left}%`, width: `${Math.max(width, 1.5)}%` }}
                       onPointerDown={(event) => {
@@ -1014,13 +1021,12 @@ function Inspector({
               })
             }
           />
-          <Button
-            size="sm"
-            variant="outline"
+          <IconAction
+            label="Add keyframe"
             onClick={() => onClip(selectedClip.id, upsertKeyframe(selectedClip, playheadMs))}
           >
-            Add keyframe
-          </Button>
+            <Diamond className="size-4" />
+          </IconAction>
           <Select
             value={selectedClip.transition?.kind ?? "cut"}
             onChange={(event) =>
@@ -1210,9 +1216,8 @@ function Inspector({
             <option value="contrast">Contrast</option>
             <option value="mono">Mono</option>
           </Select>
-          <Button
-            size="sm"
-            variant="outline"
+          <IconAction
+            label="Import LUT"
             onClick={() =>
               void chooseLutFile().then((path) => {
                 if (path) {
@@ -1221,8 +1226,8 @@ function Inspector({
               })
             }
           >
-            Import .cube LUT
-          </Button>
+            <Upload className="size-4" />
+          </IconAction>
         </section>
       ) : null}
 
