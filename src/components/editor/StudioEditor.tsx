@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
+  ArrowLeft,
   Captions,
+  Download,
+  Gauge,
+  MousePointer2,
+  Palette,
   Pause,
   Play,
   Plus,
@@ -9,6 +14,8 @@ import {
   SkipBack,
   SkipForward,
   Trash2,
+  Type,
+  Volume2,
 } from "lucide-react";
 
 import { Waveform } from "@/components/editor/Waveform";
@@ -53,14 +60,14 @@ import {
   upsertKeyframe,
 } from "@/utils/studio";
 
-const TOOLS: Array<{ id: StudioTool; label: string }> = [
-  { id: "select", label: "Select" },
-  { id: "razor", label: "Razor" },
-  { id: "text", label: "Titles" },
-  { id: "audio", label: "Audio" },
-  { id: "color", label: "Color" },
-  { id: "speed", label: "Speed" },
-  { id: "export", label: "Export" },
+const TOOLS: Array<{ id: StudioTool; label: string; icon: typeof MousePointer2 }> = [
+  { id: "select", label: "Select", icon: MousePointer2 },
+  { id: "razor", label: "Razor", icon: Scissors },
+  { id: "text", label: "Titles", icon: Type },
+  { id: "audio", label: "Audio", icon: Volume2 },
+  { id: "color", label: "Color", icon: Palette },
+  { id: "speed", label: "Speed", icon: Gauge },
+  { id: "export", label: "Export", icon: Download },
 ];
 
 export function StudioEditor({
@@ -367,59 +374,72 @@ export function StudioEditor({
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Studios
-          </p>
-          <h1 className="text-2xl font-medium tracking-tight">{project.title}</h1>
-          <p className="text-xs text-muted-foreground">
-            {saving ? "Saving…" : status} · Space play · S split · Del ripple delete · K keyframe
+    <div className="dark flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-3">
+        <Button variant="ghost" size="sm" onClick={onBack} disabled={exporting}>
+          <ArrowLeft />
+          Library
+        </Button>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-sm font-medium tracking-tight">{project.title}</h1>
+          <p className="truncate text-[11px] text-muted-foreground">
+            {saving ? "Saving…" : status}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" onClick={onBack} disabled={exporting}>
-            Back
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              void saveStudioProject(project, true).then((next) => {
-                setVersions(next);
-                setStatus("Version saved.");
-              })
-            }
-          >
-            Save version
-          </Button>
-          <Button onClick={() => void exportEdit()} disabled={exporting || !ffmpegReady}>
-            {exporting ? "Exporting…" : "Export MP4"}
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() =>
+            void saveStudioProject(project, true).then((next) => {
+              setVersions(next);
+              setStatus("Version saved.");
+            })
+          }
+        >
+          Save
+        </Button>
+        <Button size="sm" onClick={() => void exportEdit()} disabled={exporting || !ffmpegReady}>
+          {exporting ? "Exporting…" : "Export"}
+        </Button>
       </header>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {previewError ? <p className="text-sm text-destructive">{previewError}</p> : null}
+      {error || previewError ? (
+        <p className="shrink-0 border-b border-border px-3 py-1.5 text-xs text-destructive">
+          {error ?? previewError}
+        </p>
+      ) : null}
 
-      <div className="flex shrink-0 gap-2 overflow-x-auto pb-1">
-        {TOOLS.map((item) => (
-          <Button
-            key={item.id}
-            size="sm"
-            variant={tool === item.id ? "default" : "outline"}
-            onClick={() => setTool(item.id)}
-          >
-            {item.label}
-          </Button>
-        ))}
-        <Button size="sm" variant="outline" onClick={razorAtPlayhead}>
-          <Scissors />
+      <div className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-2">
+        {TOOLS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTool(item.id)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors",
+                tool === item.id
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <Icon className="size-3.5" />
+              {item.label}
+            </button>
+          );
+        })}
+        <span className="mx-1 h-4 w-px bg-border" />
+        <button
+          type="button"
+          onClick={razorAtPlayhead}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Scissors className="size-3.5" />
           Split
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
+        </button>
+        <button
+          type="button"
           disabled={!selectedClipId}
           onClick={() => {
             if (selectedClipId) {
@@ -427,53 +447,79 @@ export function StudioEditor({
               setSelectedClipId(null);
             }
           }}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
         >
-          <Trash2 />
-          Ripple delete
-        </Button>
-        <Button size="sm" variant="outline" onClick={addTitle}>
-          Add title
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => void generateCaptions()}>
-          <Captions />
-          Auto-captions
-        </Button>
+          <Trash2 className="size-3.5" />
+          Delete
+        </button>
+        <button
+          type="button"
+          onClick={addTitle}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Type className="size-3.5" />
+          Title
+        </button>
+        <button
+          type="button"
+          onClick={() => void generateCaptions()}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Captions className="size-3.5" />
+          Captions
+        </button>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(9.5rem,12.5rem)_minmax(0,1fr)_minmax(13.5rem,16.5rem)] gap-3 overflow-hidden">
-        <aside className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-2xl border border-border bg-card p-3 shadow-soft">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium">Media</h2>
-            <Button size="sm" variant="ghost" onClick={() => void addExternalMedia("v1")}>
-              <Plus />
-              Import
-            </Button>
+      <div className="grid min-h-0 flex-1 grid-cols-[13.5rem_minmax(0,1fr)_16.5rem] overflow-hidden">
+        <aside className="flex min-h-0 flex-col border-r border-border bg-card">
+          <div className="flex h-10 shrink-0 items-center justify-between px-3">
+            <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Media</h2>
+            <button
+              type="button"
+              onClick={() => void addExternalMedia("v1")}
+              className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label="Import media"
+            >
+              <Plus className="size-3.5" />
+            </button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Add library clips as B-roll, overlays, or music.
-          </p>
-          <ul className="flex flex-col gap-2">
+          <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-2">
             {library.map((recording) => (
-              <li key={recording.id} className="rounded-xl bg-muted/70 p-2">
+              <li key={recording.id} className="group rounded-lg px-2 py-2 hover:bg-muted">
                 <p className="truncate text-xs font-medium">{recording.title}</p>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  <Button size="sm" variant="outline" onClick={() => void addLibraryClip(recording, "v1")}>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {formatClock(recording.duration)}
+                </p>
+                <div className="mt-1.5 flex gap-1">
+                  <button
+                    type="button"
+                    className="rounded-md bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
+                    onClick={() => void addLibraryClip(recording, "v1")}
+                  >
                     Video
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => void addLibraryClip(recording, "v2")}>
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-md bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
+                    onClick={() => void addLibraryClip(recording, "v2")}
+                  >
                     B-roll
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => void addLibraryClip(recording, "a2")}>
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-md bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
+                    onClick={() => void addLibraryClip(recording, "a2")}
+                  >
                     Music
-                  </Button>
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
         </aside>
 
-        <section className="flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden">
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[1.4rem] border border-border bg-black shadow-soft [container-type:size]">
+        <section className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background">
+          <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black [container-type:size]">
             <div
               className="relative bg-black"
               style={{
@@ -503,7 +549,13 @@ export function StudioEditor({
                           )}
                           style={{
                             opacity: visible ? transform.opacity : 0,
-                            transform: `translate(${(transform.x - 0.5) * 100}%, ${(transform.y - 0.5) * 100}%) scale(${transform.scale}) rotate(${transform.rotation}deg)`,
+                            transform:
+                              transform.x === 0.5 &&
+                              transform.y === 0.5 &&
+                              transform.scale === 1 &&
+                              transform.rotation === 0
+                                ? undefined
+                                : `translate(${(transform.x - 0.5) * 100}%, ${(transform.y - 0.5) * 100}%) scale(${transform.scale}) rotate(${transform.rotation}deg)`,
                           }}
                         >
                           <video
@@ -514,6 +566,7 @@ export function StudioEditor({
                             playsInline
                             preload="auto"
                             className="h-full w-full object-contain"
+                            style={{ colorScheme: "light" }}
                             onLoadedMetadata={(event) => {
                               const video = event.currentTarget;
                               video.currentTime = sourceTimeMs(clip, playheadMs) / 1000;
@@ -566,25 +619,36 @@ export function StudioEditor({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <Button size="icon" variant="outline" onClick={() => setPlayheadMs(0)}>
-              <SkipBack />
-            </Button>
-            <Button size="icon" variant="outline" onClick={() => setPlaying((value) => !value)}>
-              {playing ? <Pause /> : <Play />}
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              onClick={() => setPlayheadMs((current) => clamp(current + frameMs, 0, durationMs))}
+          <div className="flex h-11 shrink-0 items-center gap-1 border-y border-border px-3">
+            <button
+              type="button"
+              className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => setPlayheadMs(0)}
+              aria-label="Go to start"
             >
-              <SkipForward />
-            </Button>
-            <span className="text-xs tabular-nums text-muted-foreground">
+              <SkipBack className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              className="inline-flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground"
+              onClick={() => setPlaying((value) => !value)}
+              aria-label={playing ? "Pause" : "Play"}
+            >
+              {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+            </button>
+            <button
+              type="button"
+              className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => setPlayheadMs((current) => clamp(current + frameMs, 0, durationMs))}
+              aria-label="Next frame"
+            >
+              <SkipForward className="size-3.5" />
+            </button>
+            <span className="ml-2 text-xs tabular-nums text-muted-foreground">
               {formatClock(playheadMs)} / {formatClock(durationMs)}
             </span>
-            <label className="ml-auto flex items-center gap-2 text-xs">
-              Proxy preview
+            <label className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
+              Proxy
               <input
                 type="checkbox"
                 checked={project.useProxy}
@@ -670,10 +734,27 @@ function Timeline({
   }
 
   return (
-    <div className="shrink-0 rounded-2xl border border-border bg-card p-3 shadow-soft">
+    <div className="shrink-0 bg-card px-3 py-2">
+      <div className="mb-1 grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2">
+        <span />
+        <div className="relative h-4 text-[10px] tabular-nums text-muted-foreground">
+          {[0, 0.25, 0.5, 0.75, 1].map((mark) => (
+            <span
+              key={mark}
+              className={cn(
+                "absolute",
+                mark === 0 ? "left-0" : mark === 1 ? "right-0" : "-translate-x-1/2",
+              )}
+              style={mark === 0 || mark === 1 ? undefined : { left: `${mark * 100}%` }}
+            >
+              {formatClock(durationMs * mark)}
+            </span>
+          ))}
+        </div>
+      </div>
       <div
         ref={trackRef}
-        className="relative flex flex-col gap-2"
+        className="relative flex flex-col gap-1"
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) {
             onSeek(msFromEvent(event));
@@ -681,10 +762,12 @@ function Timeline({
         }}
       >
         {project.tracks.map((track) => (
-          <div key={track.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
-            <span className="truncate text-[11px] text-muted-foreground">{track.name}</span>
+          <div key={track.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2">
+            <span className="truncate text-[10px] tracking-wide text-muted-foreground uppercase">
+              {track.name}
+            </span>
             <div
-              className="relative h-10 overflow-hidden rounded-lg bg-muted"
+              className="relative h-9 overflow-hidden rounded-md bg-muted"
               onPointerDown={(event) => onSeek(msFromEvent(event))}
             >
               {project.clips
@@ -697,10 +780,10 @@ function Timeline({
                       key={clip.id}
                       type="button"
                       className={cn(
-                        "absolute top-1 bottom-1 overflow-hidden rounded-md border px-1 text-left text-[10px]",
+                        "absolute top-0.5 bottom-0.5 overflow-hidden rounded-sm px-1.5 text-left text-[10px]",
                         selectedClipId === clip.id
-                          ? "border-foreground bg-foreground text-background"
-                          : "border-border bg-card text-foreground",
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-secondary text-secondary-foreground",
                       )}
                       style={{ left: `${left}%`, width: `${Math.max(width, 1.5)}%` }}
                       onPointerDown={(event) => {
@@ -778,19 +861,24 @@ function Inspector({
   onRestore: (id: number) => void;
 }) {
   return (
-    <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-soft">
+    <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto border-l border-border bg-card px-3 py-3">
       <section className="grid gap-2">
-        <h2 className="text-sm font-medium">Canvas</h2>
-        <div className="flex gap-2">
+        <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Canvas</h2>
+        <div className="flex gap-1">
           {(["16:9", "9:16", "1:1"] as const).map((aspect) => (
-            <Button
+            <button
               key={aspect}
-              size="sm"
-              variant={project.aspect === aspect ? "default" : "outline"}
+              type="button"
+              className={cn(
+                "h-7 flex-1 rounded-md text-xs font-medium",
+                project.aspect === aspect
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:text-foreground",
+              )}
               onClick={() => onProject(applyAspect(project, aspect))}
             >
               {aspect}
-            </Button>
+            </button>
           ))}
         </div>
         <Range
@@ -811,9 +899,9 @@ function Inspector({
         />
       </section>
 
-      {selectedClip ? (
+      {selectedClip && tool !== "color" && tool !== "export" && tool !== "text" ? (
         <section className="grid gap-3">
-          <h2 className="text-sm font-medium">Clip</h2>
+          <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Clip</h2>
           <Range
             label="Source in"
             value={selectedClip.sourceInMs}
@@ -830,7 +918,7 @@ function Inspector({
             display={formatClock(selectedClip.sourceOutMs)}
             onChange={(value) => onClip(selectedClip.id, { sourceOutMs: value })}
           />
-          {(tool === "speed" || tool === "select") && (
+          {tool === "speed" && (
             <>
               <Range
                 label="Speed"
@@ -850,7 +938,7 @@ function Inspector({
               </label>
             </>
           )}
-          {(tool === "audio" || tool === "select") && (
+          {tool === "audio" && (
             <>
               <Range
                 label="Volume"
@@ -888,6 +976,8 @@ function Inspector({
               </label>
             </>
           )}
+          {tool === "select" || tool === "razor" ? (
+            <>
           <Range
             label="Scale"
             value={Math.round(selectedClip.transform.scale * 100)}
@@ -973,12 +1063,14 @@ function Inspector({
               }
             />
           </label>
+            </>
+          ) : null}
         </section>
       ) : null}
 
-      {(tool === "audio" || project.mix.ducking) && (
+      {tool === "audio" ? (
         <section className="grid gap-3">
-          <h2 className="text-sm font-medium">Mix</h2>
+          <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Mix</h2>
           <label className="flex items-center justify-between text-sm">
             Duck music under speech
             <input
@@ -1000,11 +1092,11 @@ function Inspector({
             }
           />
         </section>
-      )}
+      ) : null}
 
       {(tool === "text" || selectedTitle) && selectedTitle ? (
         <section className="grid gap-3">
-          <h2 className="text-sm font-medium">Title</h2>
+          <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Title</h2>
           <Input
             value={selectedTitle.text}
             maxLength={120}
@@ -1060,9 +1152,9 @@ function Inspector({
         </section>
       ) : null}
 
-      {tool === "color" || tool === "select" ? (
+      {tool === "color" ? (
         <section className="grid gap-3">
-          <h2 className="text-sm font-medium">Color</h2>
+          <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Color</h2>
           <Range
             label="Exposure"
             value={Math.round(project.color.exposure * 100)}
@@ -1136,7 +1228,7 @@ function Inspector({
 
       {tool === "export" ? (
         <section className="grid gap-3">
-          <h2 className="text-sm font-medium">Export</h2>
+          <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Export</h2>
           <Select
             value={String(project.export.fps)}
             onChange={(event) =>
@@ -1187,9 +1279,9 @@ function Inspector({
         </section>
       ) : null}
 
-      {project.captions.length > 0 ? (
+      {tool === "text" && project.captions.length > 0 ? (
         <section className="grid gap-2">
-          <h2 className="text-sm font-medium">Captions</h2>
+          <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Captions</h2>
           {project.captions.map((caption) => (
             <Input
               key={caption.id}
@@ -1207,8 +1299,9 @@ function Inspector({
         </section>
       ) : null}
 
+      {tool === "export" ? (
       <section className="grid gap-2">
-        <h2 className="text-sm font-medium">Version history</h2>
+        <h2 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Version history</h2>
         {versions.length === 0 ? (
           <p className="text-xs text-muted-foreground">No versions saved yet.</p>
         ) : (
@@ -1224,6 +1317,7 @@ function Inspector({
           ))
         )}
       </section>
+      ) : null}
     </aside>
   );
 }
@@ -1252,7 +1346,7 @@ function Range({
   onChange: (value: number) => void;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-xs">
+    <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
       <span className="flex items-center justify-between gap-3">
         {label}
         <span className="tabular-nums text-muted-foreground">{display}</span>

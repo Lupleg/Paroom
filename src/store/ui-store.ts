@@ -7,10 +7,12 @@ interface UiState {
   banner: { text: string; error: boolean } | null;
   leaveGuard: (() => boolean) | null;
   studioRecordingId: string | null;
+  studioEditorOpen: boolean;
   setPage: (page: Page) => void;
   setBanner: (banner: { text: string; error: boolean } | null) => void;
   setLeaveGuard: (guard: (() => boolean) | null) => void;
   setStudioRecordingId: (id: string | null) => void;
+  setStudioEditorOpen: (open: boolean) => void;
   clearBanner: () => void;
 }
 
@@ -19,6 +21,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   banner: null,
   leaveGuard: null,
   studioRecordingId: null,
+  studioEditorOpen: false,
   setPage: (page) => {
     const state = get();
     if (page !== state.page && state.leaveGuard && !state.leaveGuard()) {
@@ -29,5 +32,6 @@ export const useUiStore = create<UiState>((set, get) => ({
   setBanner: (banner) => set({ banner }),
   setLeaveGuard: (leaveGuard) => set({ leaveGuard }),
   setStudioRecordingId: (studioRecordingId) => set({ studioRecordingId }),
+  setStudioEditorOpen: (studioEditorOpen) => set({ studioEditorOpen }),
   clearBanner: () => set({ banner: null }),
 }));

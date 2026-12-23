@@ -20,6 +20,7 @@ import { cn } from "@/utils/cn";
 
 export function App() {
   const page = useUiStore((state) => state.page);
+  const studioEditorOpen = useUiStore((state) => state.studioEditorOpen);
   const banner = useUiStore((state) => state.banner);
   const setPage = useUiStore((state) => state.setPage);
   const setBanner = useUiStore((state) => state.setBanner);
@@ -59,13 +60,22 @@ export function App() {
   }, [loadDashboard, loadRecordings, setBanner, setPage]);
 
   return (
-    <div className="flex h-full min-h-0 bg-background text-foreground">
-      <Sidebar />
+    <div
+      className={cn(
+        "flex h-full min-h-0 bg-background text-foreground",
+        studioEditorOpen && "dark",
+      )}
+    >
+      {studioEditorOpen ? null : <Sidebar />}
       <main className={cn("min-w-0 flex-1", page === "studios" ? "overflow-hidden" : "overflow-y-auto")}>
         <div
           className={cn(
             "mx-auto flex w-full flex-col",
-            page === "studios" ? "h-full min-h-0 max-w-none px-4 py-4" : "max-w-5xl px-8 py-8 lg:px-10",
+            page === "studios"
+              ? studioEditorOpen
+                ? "h-full min-h-0 max-w-none p-0"
+                : "h-full min-h-0 max-w-none px-6 py-6"
+              : "max-w-5xl px-8 py-8 lg:px-10",
           )}
         >
           {banner ? (

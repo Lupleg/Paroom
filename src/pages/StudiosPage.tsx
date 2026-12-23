@@ -29,6 +29,7 @@ export function StudiosPage() {
   const setPage = useUiStore((state) => state.setPage);
   const studioRecordingId = useUiStore((state) => state.studioRecordingId);
   const setStudioRecordingId = useUiStore((state) => state.setStudioRecordingId);
+  const setStudioEditorOpen = useUiStore((state) => state.setStudioEditorOpen);
   const [status, setStatus] = useState<StudioStatus | null>(null);
   const [session, setSession] = useState<StudioSession | null>(null);
   const [recordings, setRecordings] = useState<Recording[]>([]);
@@ -150,6 +151,11 @@ export function StudiosPage() {
     void openRecordingId(id);
   }, [studioRecordingId, setStudioRecordingId]);
 
+  useEffect(() => {
+    setStudioEditorOpen(Boolean(session));
+    return () => setStudioEditorOpen(false);
+  }, [session, setStudioEditorOpen]);
+
   if (session) {
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col">
@@ -174,11 +180,11 @@ export function StudiosPage() {
   const ready = status?.ready !== false;
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-5 overflow-y-auto pt-1">
       <PageHeader
         kicker="Edit"
         title="Studios"
-        description="Open a recording or import a video, then edit it on the timeline. Export writes a new MP4 and leaves the original in the library."
+        description="Open a recording or import a video. Export writes a new MP4 and keeps the original."
         actions={
           <Button type="button" onClick={() => void importVideo()} disabled={opening || !ready}>
             Import video
@@ -192,7 +198,7 @@ export function StudiosPage() {
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {openError ? <p className="text-sm text-destructive">{openError}</p> : null}
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 shadow-soft sm:flex-row sm:flex-wrap">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <label className="sr-only" htmlFor="studios-search">
           Search
         </label>
@@ -271,20 +277,20 @@ export function StudiosPage() {
       ) : null}
 
       {recordings.length > 0 ? (
-        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {recordings.map((recording) => (
             <li
               key={recording.id}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_4.5rem_5rem_auto]"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_4.5rem_5rem_auto]"
             >
               <button
                 type="button"
                 disabled={opening || !ready}
                 onClick={() => void openRecording(recording)}
-                className="flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-muted disabled:opacity-50"
+                className="flex min-w-0 items-center gap-3 rounded-xl px-1 py-1 text-left hover:bg-muted disabled:opacity-50"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
-                  <Clapperboard className="size-3.5" />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
+                  <Clapperboard className="size-4" />
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">{recording.title}</span>
