@@ -2,9 +2,16 @@ import { useEffect, useState } from "react";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RecordingRow } from "@/components/library/RecordingRow";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import {
+  chooseMediaFile,
+  errorMessage,
+  importStudioMedia,
+} from "@/services/paroom";
 import { useLibraryStore } from "@/store/library-store";
+import { useUiStore } from "@/store/ui-store";
 import type { RecordingSort, SortDirection } from "@/types/recording";
 
 export function RecordingsPage() {
@@ -18,7 +25,30 @@ export function RecordingsPage() {
   const setSort = useLibraryStore((state) => state.setSort);
   const setDirection = useLibraryStore((state) => state.setDirection);
   const loadRecordings = useLibraryStore((state) => state.loadRecordings);
+  const loadDashboard = useLibraryStore((state) => state.loadDashboard);
+  const setBanner = useUiStore((state) => state.setBanner);
+  const setPage = useUiStore((state) => state.setPage);
+  const setStudioRecordingId = useUiStore((state) => state.setStudioRecordingId);
   const [draft, setDraft] = useState(search);
+  const [importing, setImporting] = useState(false);
+
+  async function importVideo() {
+    const path = await chooseMediaFile();
+    if (!path) {
+      return;
+    }
+    setImporting(true);
+    try {
+      const recording = await importStudioMedia(path);
+      await Promise.all([loadDashboard(), loadRecordings()]);
+      setStudioRecordingId(recording.id);
+      setPage("studios");
+    } catch (reason) {
+      setBanner({ text: errorMessage(reason), error: true });
+    } finally {
+      setImporting(false);
+    }
+  }
 
   useEffect(() => {
     setDraft(search);
@@ -42,7 +72,12 @@ export function RecordingsPage() {
       <PageHeader
         kicker="Library"
         title="Recordings"
-        description="Open a recording, or delete it and its video file from this computer."
+        description="Open a recording, edit it in Studios, import a video, or delete it from this computer."
+        actions={
+          <Button type="button" onClick={() => void importVideo()} disabled={importing}>
+            {importing ? "Importing…" : "Import video"}
+          </Button>
+        }
       />
 
       <div className="grid gap-3 rounded-2xl border border-border bg-card p-3 shadow-soft sm:grid-cols-[minmax(0,1fr)_10rem_9rem]">

@@ -20,6 +20,7 @@ const clip: Clip = {
   timelineStartMs: 0,
   sourceInMs: 0,
   sourceOutMs: 4_000,
+  sourceDurationMs: 4_000,
   speed: 1,
   reverse: false,
   volume: 1,

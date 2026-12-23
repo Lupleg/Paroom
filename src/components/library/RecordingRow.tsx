@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play, Trash2 } from "lucide-react";
+import { Clapperboard, Play, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { deleteRecording, errorMessage, openRecording } from "@/services/paroom";
@@ -10,6 +10,8 @@ import { formatBytes, formatDuration, formatRecordedAt } from "@/utils/format";
 
 export function RecordingRow({ recording }: { recording: Recording }) {
   const setBanner = useUiStore((state) => state.setBanner);
+  const setPage = useUiStore((state) => state.setPage);
+  const setStudioRecordingId = useUiStore((state) => state.setStudioRecordingId);
   const loadDashboard = useLibraryStore((state) => state.loadDashboard);
   const loadRecordings = useLibraryStore((state) => state.loadRecordings);
   const [confirming, setConfirming] = useState(false);
@@ -101,16 +103,30 @@ export function RecordingRow({ recording }: { recording: Recording }) {
       <span className="hidden text-right text-sm tabular-nums text-muted-foreground sm:block">
         {formatBytes(recording.fileSize)}
       </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-9 text-muted-foreground hover:text-destructive"
-        aria-label={`Delete ${recording.title}`}
-        onClick={() => setConfirming(true)}
-      >
-        <Trash2 />
-      </Button>
+      <div className="flex items-center gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setStudioRecordingId(recording.id);
+            setPage("studios");
+          }}
+        >
+          <Clapperboard />
+          Edit
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-9 text-muted-foreground hover:text-destructive"
+          aria-label={`Delete ${recording.title}`}
+          onClick={() => setConfirming(true)}
+        >
+          <Trash2 />
+        </Button>
+      </div>
     </li>
   );
 }

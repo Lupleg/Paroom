@@ -20,6 +20,7 @@ import {
   chooseMediaFile,
   errorMessage,
   exportStudioProject,
+  importStudioMedia,
   listRecordings,
   probeStudioPath,
   restoreStudioVersion,
@@ -85,6 +86,8 @@ export function StudioEditor({
   const [library, setLibrary] = useState<Recording[]>([]);
   const [waveforms, setWaveforms] = useState<Record<string, number[]>>({});
   const [proxies, setProxies] = useState<Record<string, string>>({});
+  const [failedProxies, setFailedProxies] = useState<Record<string, true>>({});
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [status, setStatus] = useState("Autosave is on.");
@@ -182,8 +185,7 @@ export function StudioEditor({
       if (!video) {
         continue;
       }
-      const visible =
-        playheadMs >= clip.timelineStartMs && playheadMs < clipEndMs(clip);
+      const visible = clipVisibleAt(clip, playheadMs, durationMs);
       const target = sourceTimeMs(clip, playheadMs) / 1000;
       if (Math.abs(video.currentTime - target) > 0.08) {
         video.currentTime = target;
@@ -197,7 +199,7 @@ export function StudioEditor({
         video.pause();
       }
     }
-  }, [playheadMs, playing, project]);
+  }, [durationMs, playheadMs, playing, project]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -268,6 +270,7 @@ export function StudioEditor({
         timelineStartMs: trackId === "v1" ? start : playheadMs,
         sourceInMs: 0,
         sourceOutMs: probe.durationMs,
+        sourceDurationMs: probe.durationMs,
         speed: 1,
         reverse: false,
         volume: trackId === "a2" ? 0.45 : 1,
@@ -301,22 +304,10 @@ export function StudioEditor({
       return;
     }
     try {
-      const probe = await probeStudioPath(path);
-      await addLibraryClip(
-        {
-          id: `ext-${Date.now()}`,
-          title: path.split(/[\\/]/).pop() ?? "Media",
-          filePath: path,
-          thumbnailPath: null,
-          duration: probe.durationMs,
-          fileSize: 0,
-          resolution: probe.hasVideo ? `${probe.width}x${probe.height}` : null,
-          frameRate: Math.round(probe.fps),
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
-        trackId,
-      );
+      const recording = await importStudioMedia(path);
+      const next = await listRecordings({ search: "", sort: "createdAt", direction: "desc" });
+      setLibrary(next);
+      await addLibraryClip(recording, trackId);
     } catch (reason) {
       setError(errorMessage(reason));
     }
@@ -370,15 +361,14 @@ export function StudioEditor({
 
   const previewStyle = useMemo(
     () => ({
-      filter: `brightness(${1 + project.color.exposure}) contrast(${project.color.contrast}) saturate(${project.color.saturation})`,
       aspectRatio: `${project.canvasWidth} / ${project.canvasHeight}`,
     }),
-    [project.canvasHeight, project.canvasWidth, project.color],
+    [project.canvasHeight, project.canvasWidth],
   );
 
   return (
-    <div className="flex h-[calc(100vh-2rem)] min-h-0 flex-col gap-3">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
             Studios
@@ -410,8 +400,9 @@ export function StudioEditor({
       </header>
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {previewError ? <p className="text-sm text-destructive">{previewError}</p> : null}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex shrink-0 gap-2 overflow-x-auto pb-1">
         {TOOLS.map((item) => (
           <Button
             key={item.id}
@@ -449,12 +440,13 @@ export function StudioEditor({
         </Button>
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[14rem_minmax(0,1fr)_18rem]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(9.5rem,12.5rem)_minmax(0,1fr)_minmax(13.5rem,16.5rem)] gap-3 overflow-hidden">
         <aside className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-2xl border border-border bg-card p-3 shadow-soft">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium">Media</h2>
-            <Button size="sm" variant="ghost" onClick={() => void addExternalMedia("v2")}>
+            <Button size="sm" variant="ghost" onClick={() => void addExternalMedia("v1")}>
               <Plus />
+              Import
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
@@ -480,40 +472,65 @@ export function StudioEditor({
           </ul>
         </aside>
 
-        <section className="flex min-h-0 flex-col gap-3">
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[1.4rem] border border-border bg-black shadow-soft">
-            <div className="relative max-h-full w-full max-w-4xl bg-black" style={previewStyle}>
+        <section className="flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden">
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[1.4rem] border border-border bg-black shadow-soft [container-type:size]">
+            <div
+              className="relative bg-black"
+              style={{
+                ...previewStyle,
+                width: `min(100cqw, calc(100cqh * ${project.canvasWidth} / ${project.canvasHeight}))`,
+                height: `min(100cqh, calc(100cqw * ${project.canvasHeight} / ${project.canvasWidth}))`,
+              }}
+            >
               {project.tracks
                 .filter((track) => track.kind !== "audio")
                 .flatMap((track) =>
                   project.clips
                     .filter((clip) => clip.trackId === track.id)
                     .map((clip) => {
-                      const visible =
-                        playheadMs >= clip.timelineStartMs && playheadMs < clipEndMs(clip);
+                      const visible = clipVisibleAt(clip, playheadMs, durationMs);
                       const transform = interpolateTransform(clip, playheadMs);
-                      const src = convertFileSrc(
-                        project.useProxy && proxies[clip.sourcePath]
-                          ? proxies[clip.sourcePath]
-                          : clip.sourcePath,
-                      );
+                      const proxyPath = proxies[clip.sourcePath];
+                      const useProxy =
+                        project.useProxy && Boolean(proxyPath) && !failedProxies[clip.sourcePath];
+                      const src = convertFileSrc(useProxy && proxyPath ? proxyPath : clip.sourcePath);
                       return (
-                        <video
+                        <div
                           key={clip.id}
-                          ref={(node) => {
-                            videoRefs.current[clip.id] = node;
-                          }}
-                          src={src}
-                          playsInline
                           className={cn(
-                            "absolute inset-0 h-full w-full object-contain",
+                            "absolute inset-0",
                             visible ? "opacity-100" : "pointer-events-none opacity-0",
                           )}
                           style={{
                             opacity: visible ? transform.opacity : 0,
                             transform: `translate(${(transform.x - 0.5) * 100}%, ${(transform.y - 0.5) * 100}%) scale(${transform.scale}) rotate(${transform.rotation}deg)`,
                           }}
-                        />
+                        >
+                          <video
+                            ref={(node) => {
+                              videoRefs.current[clip.id] = node;
+                            }}
+                            src={src}
+                            playsInline
+                            preload="auto"
+                            className="h-full w-full object-contain"
+                            onLoadedMetadata={(event) => {
+                              const video = event.currentTarget;
+                              video.currentTime = sourceTimeMs(clip, playheadMs) / 1000;
+                              setPreviewError(null);
+                            }}
+                            onError={() => {
+                              if (useProxy) {
+                                setFailedProxies((current) => ({
+                                  ...current,
+                                  [clip.sourcePath]: true,
+                                }));
+                                return;
+                              }
+                              setPreviewError("Paroom could not preview this video.");
+                            }}
+                          />
+                        </div>
                       );
                     }),
                 )}
@@ -549,7 +566,7 @@ export function StudioEditor({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button size="icon" variant="outline" onClick={() => setPlayheadMs(0)}>
               <SkipBack />
             </Button>
@@ -653,7 +670,7 @@ function Timeline({
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-3 shadow-soft">
+    <div className="shrink-0 rounded-2xl border border-border bg-card p-3 shadow-soft">
       <div
         ref={trackRef}
         className="relative flex flex-col gap-2"
@@ -667,7 +684,7 @@ function Timeline({
           <div key={track.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
             <span className="truncate text-[11px] text-muted-foreground">{track.name}</span>
             <div
-              className="relative h-12 overflow-hidden rounded-lg bg-muted"
+              className="relative h-10 overflow-hidden rounded-lg bg-muted"
               onPointerDown={(event) => onSeek(msFromEvent(event))}
             >
               {project.clips
@@ -712,7 +729,12 @@ function Timeline({
                         {clip.reverse ? "Rev · " : ""}
                         {formatClock(clipDurationMs(clip))}
                       </span>
-                      <span className="absolute inset-0 text-foreground/50">
+                      <span
+                        className={cn(
+                          "absolute inset-0",
+                          selectedClipId === clip.id ? "text-background/55" : "text-foreground/50",
+                        )}
+                      >
                         <Waveform peaks={waveforms[clip.sourcePath] ?? []} />
                       </span>
                     </button>
@@ -804,7 +826,7 @@ function Inspector({
             label="Source out"
             value={selectedClip.sourceOutMs}
             min={selectedClip.sourceInMs + 80}
-            max={selectedClip.sourceOutMs + 30_000}
+            max={selectedClip.sourceDurationMs || selectedClip.sourceOutMs}
             display={formatClock(selectedClip.sourceOutMs)}
             onChange={(value) => onClip(selectedClip.id, { sourceOutMs: value })}
           />
@@ -1204,6 +1226,14 @@ function Inspector({
       </section>
     </aside>
   );
+}
+
+function clipVisibleAt(clip: Clip, playheadMs: number, durationMs: number): boolean {
+  const end = clipEndMs(clip);
+  if (playheadMs >= clip.timelineStartMs && playheadMs < end) {
+    return true;
+  }
+  return playheadMs >= durationMs && end >= durationMs && playheadMs >= clip.timelineStartMs;
 }
 
 function Range({

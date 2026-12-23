@@ -211,6 +211,10 @@ export function exportStudioProject(project: StudioProject): Promise<Recording> 
   return invoke("export_studio_project", { project });
 }
 
+export function importStudioMedia(path: string): Promise<Recording> {
+  return invoke("import_studio_media", { path });
+}
+
 export async function chooseMediaFile(): Promise<string | null> {
   const selected = await open({
     multiple: false,

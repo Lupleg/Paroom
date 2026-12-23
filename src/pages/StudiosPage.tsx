@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import {
   DESKTOP_REQUIRED,
+  chooseMediaFile,
   errorMessage,
   getStudioStatus,
+  importStudioMedia,
   inDesktopShell,
   listRecordings,
   openStudioSession,
@@ -25,6 +27,8 @@ export function StudiosPage() {
   const loadLibraryRecordings = useLibraryStore((state) => state.loadRecordings);
   const setBanner = useUiStore((state) => state.setBanner);
   const setPage = useUiStore((state) => state.setPage);
+  const studioRecordingId = useUiStore((state) => state.studioRecordingId);
+  const setStudioRecordingId = useUiStore((state) => state.setStudioRecordingId);
   const [status, setStatus] = useState<StudioStatus | null>(null);
   const [session, setSession] = useState<StudioSession | null>(null);
   const [recordings, setRecordings] = useState<Recording[]>([]);
@@ -103,33 +107,83 @@ export function StudiosPage() {
     }
   }
 
+  async function openRecordingId(id: string) {
+    setOpening(true);
+    setOpenError(null);
+    try {
+      const next = await openStudioSession(id);
+      setSession(next);
+    } catch (reason) {
+      setOpenError(errorMessage(reason));
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  async function importVideo() {
+    const path = await chooseMediaFile();
+    if (!path) {
+      return;
+    }
+    setOpening(true);
+    setOpenError(null);
+    try {
+      const recording = await importStudioMedia(path);
+      const next = await listRecordings({ search, sort, direction });
+      setRecordings(next);
+      await loadLibraryRecordings();
+      const sessionNext = await openStudioSession(recording.id);
+      setSession(sessionNext);
+    } catch (reason) {
+      setOpenError(errorMessage(reason));
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!studioRecordingId || !inDesktopShell()) {
+      return;
+    }
+    const id = studioRecordingId;
+    setStudioRecordingId(null);
+    void openRecordingId(id);
+  }, [studioRecordingId, setStudioRecordingId]);
+
   if (session) {
     return (
-      <StudioEditor
-        session={session}
-        ffmpegReady={status?.ready ?? false}
-        onBack={() => setSession(null)}
-        onExported={async (saved) => {
-          await Promise.all([
-            loadDashboard(),
-            loadLibraryRecordings(),
-            listRecordings({ search, sort, direction }).then(setRecordings),
-          ]);
-          setBanner({ text: `Saved ${saved.title}.`, error: false });
-          setSession(null);
-        }}
-      />
+      <div className="flex h-full min-h-0 flex-1 flex-col">
+        <StudioEditor
+          session={session}
+          ffmpegReady={status?.ready ?? false}
+          onBack={() => setSession(null)}
+          onExported={async (saved) => {
+            await Promise.all([
+              loadDashboard(),
+              loadLibraryRecordings(),
+              listRecordings({ search, sort, direction }).then(setRecordings),
+            ]);
+            setBanner({ text: `Saved ${saved.title}.`, error: false });
+            setSession(null);
+          }}
+        />
+      </div>
     );
   }
 
   const ready = status?.ready !== false;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
       <PageHeader
         kicker="Edit"
         title="Studios"
-        description="Open a recording on the multi-track timeline. Export writes a new MP4 and leaves the original in the library."
+        description="Open a recording or import a video, then edit it on the timeline. Export writes a new MP4 and leaves the original in the library."
+        actions={
+          <Button type="button" onClick={() => void importVideo()} disabled={opening || !ready}>
+            Import video
+          </Button>
+        }
       />
 
       {status && !status.ready && status.detail !== error ? (
@@ -195,7 +249,7 @@ export function StudiosPage() {
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
               {search
                 ? "Try another title, or clear the search to see the full library."
-                : "Record a video first. Studios edits the files already saved on this computer."}
+                : "Record a video or import one. Studios edits the files already saved on this computer."}
             </p>
           </div>
           {search ? (
@@ -203,10 +257,15 @@ export function StudiosPage() {
               Clear search
             </Button>
           ) : (
-            <Button type="button" onClick={() => setPage("record")}>
-              <span className="size-2 rounded-full bg-record" aria-hidden="true" />
-              Record
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" onClick={() => setPage("record")}>
+                <span className="size-2 rounded-full bg-record" aria-hidden="true" />
+                Record
+              </Button>
+              <Button type="button" variant="outline" onClick={() => void importVideo()}>
+                Import video
+              </Button>
+            </div>
           )}
         </div>
       ) : null}

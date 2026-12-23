@@ -93,6 +93,66 @@ pub async fn restore_studio_version(
 }
 
 #[tauri::command]
+pub async fn import_studio_media(
+    db: State<'_, AppState>,
+    path: String,
+) -> Result<storage::Recording, AppError> {
+    let source = allowed_media_path(&path)?;
+    if let Some(existing) = recording_for_path(&db, &source).await? {
+        return Ok(existing);
+    }
+    let settings = storage::load_settings(&db.db).await?;
+    let directory = PathBuf::from(&settings.save_location);
+    std::fs::create_dir_all(&directory)?;
+    let probe = {
+        let source = source.clone();
+        tauri::async_runtime::spawn_blocking(move || probe_media(&source))
+            .await
+            .map_err(|error| AppError::Message(error.to_string()))??
+    };
+    if !probe.has_video {
+        return Err(AppError::InvalidInput(
+            "Import a video file to edit it in Studios.".into(),
+        ));
+    }
+    let stamp = Local::now().format("%Y-%m-%d-%H%M%S").to_string();
+    let extension = source
+        .extension()
+        .and_then(|item| item.to_str())
+        .unwrap_or("mp4");
+    let destination = joined_output(&directory, &format!("{stamp}-import"), extension);
+    std::fs::copy(&source, &destination)?;
+    let size = std::fs::metadata(&destination)
+        .map(|meta| meta.len())
+        .unwrap_or(0);
+    let title = source
+        .file_stem()
+        .and_then(|item| item.to_str())
+        .unwrap_or("Imported video")
+        .to_string();
+    storage::insert_recording(
+        &db.db,
+        &NewRecording {
+            id: new_id(),
+            title,
+            file_path: destination.to_string_lossy().into_owned(),
+            duration_ms: probe.duration_ms,
+            file_size: i64::try_from(size).unwrap_or(i64::MAX),
+            resolution: format!("{}x{}", probe.width, probe.height),
+            frame_rate: probe.fps.round() as i64,
+            microphone_name: if probe.has_audio {
+                Some("Imported audio".into())
+            } else {
+                None
+            },
+            camera_name: "Import".into(),
+            recording_mode: "import".into(),
+        },
+    )
+    .await
+}
+
+#[tauri::command]
 pub async fn probe_studio_path(path: String) -> Result<MediaProbe, AppError> {
     let path = allowed_media_path(&path)?;
     tauri::async_runtime::spawn_blocking(move || probe_media(&path))
@@ -232,6 +292,23 @@ async fn probe_recording(recording: storage::Recording) -> Result<StudioMedia, A
         recording,
         probe,
     })
+}
+
+async fn recording_for_path(
+    db: &AppState,
+    path: &PathBuf,
+) -> Result<Option<storage::Recording>, AppError> {
+    let wanted = path.to_string_lossy();
+    let recordings = storage::list_recordings(
+        &db.db,
+        "",
+        storage::parse_sort("createdAt")?,
+        storage::parse_direction("desc")?,
+    )
+    .await?;
+    Ok(recordings
+        .into_iter()
+        .find(|recording| recording.file_path == wanted))
 }
 
 async fn load_recording(db: &AppState, id: &str) -> Result<storage::Recording, AppError> {

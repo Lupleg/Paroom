@@ -67,6 +67,7 @@ export interface Clip {
   timelineStartMs: number;
   sourceInMs: number;
   sourceOutMs: number;
+  sourceDurationMs?: number;
   speed: number;
   reverse: boolean;
   volume: number;

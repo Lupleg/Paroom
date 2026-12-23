@@ -65,13 +65,14 @@ export function App() {
         <div
           className={cn(
             "mx-auto flex w-full flex-col",
-            page === "studios" ? "h-full max-w-none px-4 py-4" : "max-w-5xl px-8 py-8 lg:px-10",
+            page === "studios" ? "h-full min-h-0 max-w-none px-4 py-4" : "max-w-5xl px-8 py-8 lg:px-10",
           )}
         >
           {banner ? (
             <div
               className={cn(
-                "mb-6 flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
+                "flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
+                page === "studios" ? "mb-3" : "mb-6",
                 banner.error
                   ? "border-destructive/20 bg-destructive/8 text-destructive"
                   : "border-border bg-card text-foreground shadow-soft",
@@ -90,7 +91,11 @@ export function App() {
           ) : null}
           {page === "home" ? <HomePage /> : null}
           {page === "recordings" ? <RecordingsPage /> : null}
-          {page === "studios" ? <StudiosPage /> : null}
+          {page === "studios" ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <StudiosPage />
+            </div>
+          ) : null}
           {page === "record" ? <RecordPage /> : null}
           {page === "settings" ? <SettingsPage /> : null}
           {page === "about" ? <AboutPage /> : null}

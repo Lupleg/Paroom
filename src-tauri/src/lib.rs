@@ -64,6 +64,7 @@ pub fn run() {
             commands::studio::studio_waveform,
             commands::studio::studio_proxy,
             commands::studio::studio_captions,
+            commands::studio::import_studio_media,
             commands::studio::export_studio_project,
         ])
         .run(tauri::generate_context!())

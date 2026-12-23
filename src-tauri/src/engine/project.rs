@@ -51,6 +51,8 @@ pub struct Clip {
     pub timeline_start_ms: i64,
     pub source_in_ms: i64,
     pub source_out_ms: i64,
+    #[serde(default)]
+    pub source_duration_ms: i64,
     pub speed: f64,
     pub reverse: bool,
     pub volume: f64,
@@ -234,6 +236,7 @@ pub fn default_project(
             timeline_start_ms: 0,
             source_in_ms: 0,
             source_out_ms: probe.duration_ms,
+            source_duration_ms: probe.duration_ms,
             speed: 1.0,
             reverse: false,
             volume: 1.0,
