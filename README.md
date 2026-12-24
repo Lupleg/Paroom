@@ -40,6 +40,3 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npm run build
 ```
 
-## Version
-
-The application version is `0.1.0` until recording, playback, export, and both installers are verified.
